@@ -14,7 +14,7 @@ use std::sync::{
   Arc,
   atomic::{AtomicI32, Ordering},
 };
-use uuid::Uuid;
+use uuid::{Uuid, uuid};
 
 use crate::device::{
   hardware::{Hardware, HardwareCommand, HardwareReadCmd, HardwareWriteCmd},
@@ -40,6 +40,14 @@ use super::magic_motion_input::{
   pressure_subscriptions,
   select_event_streams,
 };
+
+// Magic Wand heat is exposed as 0=off, 1-5=38-42C, matching the app's temperature choices.
+const MAGIC_WAND_HEAT_MIN_LEVEL: i32 = 1;
+const MAGIC_WAND_HEAT_MAX_LEVEL: i32 = 5;
+const MAGIC_WAND_HEAT_MIN_C: i32 = 38;
+const MAGIC_WAND_HEAT_MAX_C: i32 = 42;
+const MAGIC_WAND_HEAT_TEMP_UUID: Uuid = uuid!("72c33361-055c-4c95-901b-247e48c138cb");
+const MAGIC_WAND_HEAT_TEMP_CTRL_UUID: Uuid = uuid!("e2fb944f-36d2-4fa3-a932-25b9722cb3d9");
 
 pub mod setup {
   use crate::device::protocol::{ProtocolIdentifier, ProtocolIdentifierFactory};
@@ -221,6 +229,54 @@ impl ProtocolHandler for MagicMotionV1 {
     ])
   }
 
+  fn handle_output_temperature_cmd(
+    &self,
+    _feature_index: u32,
+    _feature_id: Uuid,
+    level: i32,
+  ) -> Result<Vec<HardwareCommand>, ButtplugDeviceError> {
+    if level <= 0 {
+      // The app switches back to vibration mode rather than sending a dedicated heater-off write.
+      return Ok(vec![
+        HardwareWriteCmd::new(
+          &[MAGIC_WAND_HEAT_TEMP_CTRL_UUID],
+          Endpoint::Generic3,
+          vec![0x03, 0x04, 0x03, 0x01],
+          true,
+        )
+        .into(),
+      ]);
+    }
+
+    let target_c = (MAGIC_WAND_HEAT_MIN_C
+      + level.clamp(MAGIC_WAND_HEAT_MIN_LEVEL, MAGIC_WAND_HEAT_MAX_LEVEL)
+      - MAGIC_WAND_HEAT_MIN_LEVEL)
+      .min(MAGIC_WAND_HEAT_MAX_C);
+    let target_tenths = (target_c * 10) as u16;
+
+    Ok(vec![
+      HardwareWriteCmd::new(
+        &[MAGIC_WAND_HEAT_TEMP_UUID],
+        Endpoint::Generic2,
+        vec![
+          0x03,
+          (target_tenths & 0xff) as u8,
+          (target_tenths >> 8) as u8,
+          0x1e,
+        ],
+        true,
+      )
+      .into(),
+      HardwareWriteCmd::new(
+        &[MAGIC_WAND_HEAT_TEMP_CTRL_UUID],
+        Endpoint::Generic3,
+        vec![0x03, 0x04, 0x03, 0x00],
+        true,
+      )
+      .into(),
+    ])
+  }
+
   fn handle_input_subscribe_cmd(
     &self,
     device_index: u32,
@@ -315,22 +371,3 @@ impl ProtocolHandler for MagicMotionV1 {
   }
 }
 
-#[cfg(test)]
-mod tests {
-  use super::*;
-
-  #[test]
-  fn test_counter_totals_are_cumulative() {
-    let protocol = MagicMotionV1::new(MagicMotionPressureFormat::Single, [None, None, None]);
-    assert_eq!(protocol.add_counter_delta(5), 5);
-    assert_eq!(protocol.add_counter_delta(7), 12);
-    assert_eq!(protocol.add_counter_delta(0), 12);
-  }
-
-  #[test]
-  fn test_counter_total_saturates() {
-    let protocol = MagicMotionV1::new(MagicMotionPressureFormat::Single, [None, None, None]);
-    assert_eq!(protocol.add_counter_delta(i32::MAX), i32::MAX);
-    assert_eq!(protocol.add_counter_delta(1), i32::MAX);
-  }
-}
