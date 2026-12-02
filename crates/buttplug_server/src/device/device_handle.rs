@@ -71,7 +71,7 @@ use crate::{
 use super::{
   InternalDeviceEvent,
   OutputObservation,
-  device_task::{DeviceTaskConfig, DeviceTaskMessage, WRITE_ACK_TIMEOUT, run_owned_device_task},
+  device_task::{DeviceTaskConfig, DeviceTaskMessage, run_owned_device_task, write_ack_timeout},
   hardware::{Hardware, HardwareCommand, HardwareConnector, HardwareEvent},
   protocol::{ProtocolHandler, ProtocolKeepaliveStrategy, ProtocolSpecializer},
 };
@@ -372,6 +372,13 @@ impl DeviceHandle {
       .into();
     }
     let sender = self.internal_hw_msg_sender.clone();
+    // A stop of every output means no buffered write may survive it; a single-feature
+    // stop must leave the other features' pending writes alone.
+    let device_wide = msg.outputs() && msg.feature_index().is_none();
+    let min_command_interval = self
+      .definition
+      .min_command_interval_ms()
+      .map(|interval| Duration::from_millis(interval as u64));
     // Accumulate every per-feature stop OutputCmd into a single
     // write-acknowledged batch so the stop resolves only once the write has
     // reached hardware. Shutdown order is stop-then-disconnect, so without this
@@ -432,7 +439,12 @@ impl DeviceHandle {
         return Ok(message::OkV0::default().into());
       }
 
-      let (message, ack) = DeviceTaskMessage::acknowledged(hardware_commands);
+      let ack_timeout = write_ack_timeout(min_command_interval, hardware_commands.len());
+      let (message, ack) = if device_wide {
+        DeviceTaskMessage::acknowledged_superseding(hardware_commands)
+      } else {
+        DeviceTaskMessage::acknowledged(hardware_commands)
+      };
       if sender.send(message).await.is_err() {
         // The device io task is gone (already disconnected). There is nothing to
         // flush, so the stop is satisfied.
@@ -445,7 +457,7 @@ impl DeviceHandle {
       match select! {
         biased;
         result = ack => result,
-        _ = async_manager::sleep(WRITE_ACK_TIMEOUT) => Ok(()),
+        _ = async_manager::sleep(ack_timeout) => Ok(()),
       } {
         Ok(()) => Ok(message::OkV0::default().into()),
         // Receiver dropped without sending: the io task exited mid-flush. The
