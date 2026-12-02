@@ -1,0 +1,148 @@
+# Velvet Eclipse (2 motors): the firmware ignores a change of which motor runs
+# unless it gets the zero frame first (300 ms command interval, see velvet.yml).
+# Frame bytes: [.., motor2 (insertable), motor1 (outer), 0xaa].
+devices:
+  - identifier:
+      name: "VR-Eclipse"
+    expected_name: "Velvet Eclipse"
+device_commands:
+  # Eclipse: outer motor alone.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 0
+            Speed: 0.5
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x00, 0x80, 0xaa]
+            write_with_response: false
+  # Eclipse: insertable motor joins, so the zero frame goes first.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 1
+            Speed: 0.5
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x00, 0x00, 0xaa]
+            write_with_response: false
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x80, 0x80, 0xaa]
+            write_with_response: false
+  # Strength change with both motors running: one frame, no zero frame.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 0
+            Speed: 1.0
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x80, 0xff, 0xaa]
+            write_with_response: false
+  # Strength change again on the other motor: still one frame.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 1
+            Speed: 0.25
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x40, 0xff, 0xaa]
+            write_with_response: false
+  # Outer motor stops while the insertable keeps running: which motor runs changes, zero frame first.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 0
+            Speed: 0.0
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x00, 0x00, 0xaa]
+            write_with_response: false
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x40, 0x00, 0xaa]
+            write_with_response: false
+  # Insertable strength change on its own: one frame.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 1
+            Speed: 0.5
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x80, 0x00, 0xaa]
+            write_with_response: false
+  # Insertable stops: a plain zero frame, nothing to switch.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 1
+            Speed: 0.0
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x00, 0x00, 0xaa]
+            write_with_response: false
+  # Outer restarts after the stop. The last non-zero frame ran the insertable, so the zero
+  # frame goes first: the stop and this restart can be deduped into one write by the rate
+  # limiter, and the toy would then ignore the switch.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 0
+            Speed: 0.5
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x00, 0x00, 0xaa]
+            write_with_response: false
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x00, 0x80, 0xaa]
+            write_with_response: false
+  # Outer strength change: one frame.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 0
+            Speed: 1.0
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0xb0, 0x03, 0x00, 0x00, 0x00, 0xff, 0xaa]
+            write_with_response: false
