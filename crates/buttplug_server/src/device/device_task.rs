@@ -31,21 +31,43 @@ use super::{
 ///
 /// Stop commands (and therefore shutdown) resolve Ok after this elapses even if
 /// the device io task never reports the write, so a wedged or dead device cannot
-/// hang shutdown.
-pub(crate) const WRITE_ACK_TIMEOUT: Duration = Duration::from_secs(1);
+/// hang shutdown. On rate limited devices the wait is extended by
+/// [`write_ack_timeout`], since the stop's writes are paced.
+pub(crate) const WRITE_ACK_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// How long to wait for a stop of `write_count` commands to be acknowledged.
+///
+/// A rate limited device releases one write per interval, and the first slot can be a full
+/// interval away, so the stop needs up to `(write_count + 1)` intervals on top of the base
+/// timeout.
+pub(crate) fn write_ack_timeout(
+  min_command_interval: Option<Duration>,
+  write_count: usize,
+) -> Duration {
+  match min_command_interval {
+    Some(interval) => WRITE_ACK_TIMEOUT + interval.saturating_mul(write_count as u32 + 1),
+    None => WRITE_ACK_TIMEOUT,
+  }
+}
 
 /// A unit of work handed to the device io task.
 ///
 /// A message carrying an [`oneshot::Sender`] ack is *urgent*: the io task merges
-/// it into any pending batch, flushes everything to hardware immediately
-/// regardless of the batch deadline, then fires the ack. Messages without an ack
-/// keep the exact prior batching behaviour, so normal output is unchanged.
+/// it into any pending batch, skips the batching window, and fires the ack once
+/// everything pending has reached hardware. Urgent messages never bypass the
+/// device's minimum command interval, since devices that need write pacing may
+/// drop a stop that arrives too soon after another write. Messages without an
+/// ack keep the exact prior batching behaviour, so normal output is unchanged.
 pub struct DeviceTaskMessage {
   /// Hardware commands to write.
   pub commands: Vec<HardwareCommand>,
-  /// When set, the io task flushes immediately and signals once the write has
-  /// reached hardware.
+  /// When set, the io task flushes as soon as the device's rate limit allows and
+  /// signals once the write has reached hardware.
   pub write_ack: Option<oneshot::Sender<()>>,
+  /// Only meaningful with `write_ack`, and only on rate limited devices. When set, every
+  /// still-buffered write is discarded before this message is queued, so nothing buffered
+  /// before a device-wide stop can reach the hardware after it.
+  pub supersede_pending: bool,
 }
 
 impl DeviceTaskMessage {
@@ -54,6 +76,7 @@ impl DeviceTaskMessage {
     Self {
       commands,
       write_ack: None,
+      supersede_pending: false,
     }
   }
 
@@ -65,9 +88,18 @@ impl DeviceTaskMessage {
       Self {
         commands,
         write_ack: Some(tx),
+        supersede_pending: false,
       },
       rx,
     )
+  }
+
+  /// Like [`Self::acknowledged`], but for a device-wide stop: on a rate limited device,
+  /// writes still buffered ahead of it are dropped rather than sent after the stop.
+  pub fn acknowledged_superseding(commands: Vec<HardwareCommand>) -> (Self, oneshot::Receiver<()>) {
+    let (mut message, rx) = Self::acknowledged(commands);
+    message.supersede_pending = true;
+    (message, rx)
   }
 }
 
@@ -75,6 +107,8 @@ impl DeviceTaskMessage {
 pub struct DeviceTaskConfig {
   /// Duration to wait before flushing batched commands (None = no batching)
   pub message_gap: Option<Duration>,
+  /// Minimum time between two writes to hardware (None = no rate limiting).
+  pub min_command_interval: Option<Duration>,
   /// Whether the hardware requires keepalive packets
   pub requires_keepalive: bool,
   /// The keepalive strategy from the protocol handler
@@ -120,6 +154,7 @@ async fn run_device_task(
 ) {
   let mut hardware_events = hardware.event_stream();
   let device_wait_duration = config.message_gap;
+  let min_command_interval = config.min_command_interval;
   let requires_keepalive = config.requires_keepalive;
   let strategy = config.keepalive_strategy;
 
@@ -145,6 +180,10 @@ async fn run_device_task(
   // Batching state: pending commands and when to flush them
   let mut pending_commands: VecDeque<HardwareCommand> = VecDeque::new();
   let mut batch_deadline: Option<Instant> = None;
+  // When the last command (or keepalive) was written, for rate limiting
+  let mut last_send: Option<Instant> = None;
+  // Acks waiting for the pending queue to drain through the rate limiter
+  let mut pending_acks: Vec<oneshot::Sender<()>> = Vec::new();
 
   loop {
     // Calculate keepalive timeout
@@ -178,44 +217,91 @@ async fn run_device_task(
           // Best-effort flush so a stop sitting in the batch window still lands
           // when our command channel closes (e.g. during shutdown teardown).
           // We are about to break, so keepalive tracking is unnecessary here.
-          let _ = flush_pending(&hardware, &mut pending_commands, false).await;
+          // A rate limited device still gets its leftovers paced, since dropping
+          // a stop it could not accept back to back is worse than a slow teardown.
+          if let Some(interval) = min_command_interval {
+            while let Some(cmd) = pending_commands.pop_front() {
+              if let Some(last) = last_send {
+                async_manager::sleep(
+                  (last + interval).saturating_duration_since(Instant::now()),
+                )
+                .await;
+              }
+              let _ = hardware.parse_message(&cmd).await;
+              last_send = Some(Instant::now());
+            }
+          } else {
+            let _ = flush_pending(&hardware, &mut pending_commands, false).await;
+          }
+          for ack in pending_acks.drain(..) {
+            let _ = ack.send(());
+          }
           break;
         };
         let commands = message.commands;
         let write_ack = message.write_ack;
+        let supersede_pending = message.supersede_pending;
 
         if let Some(ack) = write_ack {
           // An acknowledged message is urgent (stop path): merge it into any
-          // pending batch with the standard dedupe, flush everything to hardware
-          // now regardless of the batch deadline, then signal the caller. The
-          // dedupe must apply even with an empty pending queue: a multi-feature
+          // pending batch with the standard dedupe and skip the batching window.
+          // The dedupe must apply even with an empty pending queue: a multi-feature
           // stop accumulates one full-state write per feature in a single
           // message, and only the final state may reach hardware.
+          if supersede_pending && min_command_interval.is_some() {
+            // A device-wide stop makes every buffered write obsolete. Sending one after
+            // the stop would start the device again, so drop them. Non-write commands
+            // (subscribe/unsubscribe) are not output state and stay queued.
+            pending_commands.retain(|existing| !matches!(existing, HardwareCommand::Write(_)));
+          }
           for command in commands {
             pending_commands.retain(|existing| !command.overlaps(existing));
             pending_commands.push_back(command);
           }
-          if let Some(write) =
-            flush_pending(&hardware, &mut pending_commands, track_keepalive).await
-          {
-            keepalive_packet = Some(write);
+          if let Some(interval) = min_command_interval {
+            // The rate limit still applies: a device that cannot take writes back
+            // to back may drop a stop, which is dangerous. Schedule the earliest
+            // slot the limiter allows and ack once the queue has fully drained.
+            if pending_commands.is_empty() {
+              let _ = ack.send(());
+            } else {
+              pending_acks.push(ack);
+              let now = Instant::now();
+              batch_deadline = Some(match last_send {
+                Some(last) => (last + interval).max(now),
+                None => now,
+              });
+            }
+          } else {
+            if let Some(write) =
+              flush_pending(&hardware, &mut pending_commands, track_keepalive).await
+            {
+              keepalive_packet = Some(write);
+            }
+            batch_deadline = None;
+            // Acknowledgement is best-effort: a dropped receiver means the caller
+            // no longer cares (e.g. they raced ahead to disconnect).
+            let _ = ack.send(());
           }
-          batch_deadline = None;
-          // Acknowledgement is best-effort: a dropped receiver means the caller
-          // no longer cares (e.g. they raced ahead to disconnect).
-          let _ = ack.send(());
-        } else if let Some(device_wait_duration) = device_wait_duration {
-          // Batching enabled
-          if pending_commands.is_empty() {
+        } else if device_wait_duration.is_some() || min_command_interval.is_some() {
+          // Batching and/or rate limiting enabled
+          if pending_commands.is_empty() && min_command_interval.is_none() {
             // First batch - add directly without deduplication (matches old behavior)
             pending_commands.extend(commands);
-            batch_deadline = Some(Instant::now() + device_wait_duration);
           } else {
-            // Subsequent batches - deduplicate each command against existing
+            // Subsequent batches, and every batch on a rate limited device (where each
+            // redundant write wastes a whole interval) - deduplicate against existing
             for command in commands {
               pending_commands.retain(|existing| !command.overlaps(existing));
               pending_commands.push_back(command);
             }
+          }
+          if batch_deadline.is_none() && !pending_commands.is_empty() {
+            let mut deadline = Instant::now() + device_wait_duration.unwrap_or_default();
+            if let (Some(interval), Some(last)) = (min_command_interval, last_send) {
+              deadline = deadline.max(last + interval);
+            }
+            batch_deadline = Some(deadline);
           }
         } else {
           // No batching - send immediately
@@ -237,16 +323,55 @@ async fn run_device_task(
       // Priority 2: Batch deadline reached - flush pending commands
       _ = batch_fut => {
         trace!("Batch deadline reached, sending {} commands", pending_commands.len());
-        if let Some(write) =
-          flush_pending(&hardware, &mut pending_commands, track_keepalive).await
+        if let (Some(interval), Some(last)) = (min_command_interval, last_send)
+          && Instant::now() < last + interval
         {
-          keepalive_packet = Some(write);
+          // Something else (a keepalive) was written since this deadline was set.
+          batch_deadline = Some(last + interval);
+          continue;
         }
-        batch_deadline = None;
+        if let Some(interval) = min_command_interval {
+          // Rate limited: release a single command, then schedule the rest one interval out.
+          if let Some(cmd) = pending_commands.pop_front() {
+            let _ = hardware.parse_message(&cmd).await;
+            if track_keepalive
+              && let HardwareCommand::Write(ref write_cmd) = cmd
+            {
+              keepalive_packet = Some(write_cmd.clone());
+            }
+            // Only a real write restarts the interval; an empty queue must not delay the
+            // next command.
+            last_send = Some(Instant::now());
+          }
+          let now = Instant::now();
+          batch_deadline = if pending_commands.is_empty() {
+            for ack in pending_acks.drain(..) {
+              let _ = ack.send(());
+            }
+            None
+          } else {
+            Some(now + interval)
+          };
+        } else {
+          if let Some(write) =
+            flush_pending(&hardware, &mut pending_commands, track_keepalive).await
+          {
+            keepalive_packet = Some(write);
+          }
+          batch_deadline = None;
+        }
       }
 
       // Priority 3: Keepalive timer
       _ = keepalive_fut => {
+        // A rate limited device must not get a keepalive right after a write, and a
+        // queued command is about to refresh the connection anyway, so skip it.
+        if let Some(interval) = min_command_interval
+          && (!pending_commands.is_empty()
+            || last_send.is_some_and(|last| Instant::now() < last + interval))
+        {
+          continue;
+        }
         let result = match &strategy {
           ProtocolKeepaliveStrategy::RepeatLastPacketStrategyWithTiming(duration) => {
             if hardware.time_since_last_write().await > *duration {
@@ -274,6 +399,9 @@ async fn run_device_task(
         if let Err(e) = result {
           warn!("Error writing keepalive packet: {:?}", e);
           break;
+        }
+        if min_command_interval.is_some() {
+          last_send = Some(Instant::now());
         }
       }
 
@@ -310,6 +438,7 @@ mod tests {
 
   struct RecordingHardwareInternal {
     writes: Arc<StdMutex<Vec<HardwareWriteCmd>>>,
+    write_times: Arc<StdMutex<Vec<std::time::Instant>>>,
     event_sender: broadcast::Sender<HardwareEvent>,
   }
 
@@ -318,6 +447,7 @@ mod tests {
       let (event_sender, _) = broadcast::channel(256);
       Self {
         writes,
+        write_times: Arc::new(StdMutex::new(Vec::new())),
         event_sender,
       }
     }
@@ -351,6 +481,11 @@ mod tests {
         .lock()
         .expect("Test mutex poisoned")
         .push(msg.clone());
+      self
+        .write_times
+        .lock()
+        .expect("Test mutex poisoned")
+        .push(std::time::Instant::now());
       future::ready(Ok(())).boxed()
     }
 
@@ -405,6 +540,7 @@ mod tests {
     let (sender, mut receiver) = tokio::sync::mpsc::channel(16);
     let config = DeviceTaskConfig {
       message_gap: Some(Duration::from_millis(75)),
+      min_command_interval: None,
       requires_keepalive: false,
       keepalive_strategy: ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy,
     };
@@ -440,6 +576,361 @@ mod tests {
     assert_eq!(
       toggle_count, 2,
       "Both direction toggles must reach hardware"
+    );
+  }
+
+  type RecordedWrites = (
+    Arc<StdMutex<Vec<HardwareWriteCmd>>>,
+    Arc<StdMutex<Vec<std::time::Instant>>>,
+  );
+
+  fn spawn_rate_limited_task(
+    interval: Duration,
+  ) -> (
+    RecordedWrites,
+    tokio::sync::mpsc::Sender<DeviceTaskMessage>,
+    tokio::task::JoinHandle<()>,
+  ) {
+    spawn_rate_limited_task_with_keepalive(
+      interval,
+      false,
+      ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy,
+    )
+  }
+
+  fn spawn_rate_limited_task_with_keepalive(
+    interval: Duration,
+    requires_keepalive: bool,
+    keepalive_strategy: ProtocolKeepaliveStrategy,
+  ) -> (
+    RecordedWrites,
+    tokio::sync::mpsc::Sender<DeviceTaskMessage>,
+    tokio::task::JoinHandle<()>,
+  ) {
+    let writes = Arc::new(StdMutex::new(Vec::new()));
+    let internal = RecordingHardwareInternal::new(writes.clone());
+    let times = internal.write_times.clone();
+    let hardware = Arc::new(Hardware::new(
+      "test",
+      "test-address",
+      &[Endpoint::Tx],
+      &None,
+      false,
+      Box::new(internal),
+    ));
+    let (sender, mut receiver) = tokio::sync::mpsc::channel(16);
+    let config = DeviceTaskConfig {
+      message_gap: None,
+      min_command_interval: Some(interval),
+      requires_keepalive,
+      keepalive_strategy,
+    };
+    let task = tokio::spawn(async move {
+      run_device_task(hardware, config, &mut receiver).await;
+    });
+    ((writes, times), sender, task)
+  }
+
+  #[tokio::test]
+  async fn rate_limit_sends_first_command_immediately_then_spaces_latest() {
+    let ((writes, times), sender, task) = spawn_rate_limited_task(Duration::from_millis(200));
+
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        rotate_speed_write(1),
+      ]))
+      .await
+      .unwrap();
+    async_manager::sleep(Duration::from_millis(40)).await;
+    assert_eq!(
+      writes.lock().expect("Test mutex poisoned").len(),
+      1,
+      "First command after idle must not be delayed"
+    );
+
+    // These arrive inside the interval; only the newest should survive.
+    for speed in [2, 3, 4] {
+      sender
+        .send(DeviceTaskMessage::fire_and_forget(vec![
+          rotate_speed_write(speed),
+        ]))
+        .await
+        .unwrap();
+    }
+    async_manager::sleep(Duration::from_millis(40)).await;
+    assert_eq!(
+      writes.lock().expect("Test mutex poisoned").len(),
+      1,
+      "Commands inside the interval must be held"
+    );
+
+    async_manager::sleep(Duration::from_millis(300)).await;
+    drop(sender);
+    let _ = task.await;
+
+    let recorded = writes.lock().expect("Test mutex poisoned");
+    let datas: Vec<&[u8]> = recorded.iter().map(|w| w.data().as_slice()).collect();
+    assert_eq!(datas, vec![&b"Rotate:1;"[..], &b"Rotate:4;"[..]]);
+    let times = times.lock().expect("Test mutex poisoned");
+    assert!(
+      times[1].duration_since(times[0]) >= Duration::from_millis(190),
+      "Writes must be at least the interval apart"
+    );
+  }
+
+  #[tokio::test]
+  async fn rate_limit_releases_distinct_channels_one_per_interval() {
+    let ((writes, times), sender, task) = spawn_rate_limited_task(Duration::from_millis(100));
+
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        rotate_direction_toggle_write(),
+        rotate_direction_toggle_write(),
+        rotate_speed_write(5),
+      ]))
+      .await
+      .unwrap();
+    async_manager::sleep(Duration::from_millis(450)).await;
+    drop(sender);
+    let _ = task.await;
+
+    assert_eq!(writes.lock().expect("Test mutex poisoned").len(), 3);
+    let times = times.lock().expect("Test mutex poisoned");
+    for pair in times.windows(2) {
+      assert!(pair[1].duration_since(pair[0]) >= Duration::from_millis(90));
+    }
+  }
+
+  #[tokio::test]
+  async fn rate_limit_applies_to_acknowledged_stop() {
+    let ((writes, times), sender, task) = spawn_rate_limited_task(Duration::from_millis(300));
+
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        rotate_speed_write(1),
+      ]))
+      .await
+      .unwrap();
+    async_manager::sleep(Duration::from_millis(40)).await;
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        rotate_speed_write(2),
+      ]))
+      .await
+      .unwrap();
+
+    let (stop, ack) = DeviceTaskMessage::acknowledged(vec![rotate_speed_write(0)]);
+    sender.send(stop).await.unwrap();
+
+    // The stop replaces the pending write for the same channel but must still
+    // wait for the interval to elapse; it must not be acked early.
+    assert!(
+      tokio::time::timeout(Duration::from_millis(100), ack)
+        .await
+        .is_err(),
+      "Stop must not be acknowledged before the rate limit allows the write"
+    );
+
+    async_manager::sleep(Duration::from_millis(400)).await;
+    drop(sender);
+    let _ = task.await;
+
+    let recorded = writes.lock().expect("Test mutex poisoned");
+    let datas: Vec<&[u8]> = recorded.iter().map(|w| w.data().as_slice()).collect();
+    assert_eq!(datas, vec![&b"Rotate:1;"[..], &b"Rotate:0;"[..]]);
+    let times = times.lock().expect("Test mutex poisoned");
+    assert!(
+      times[1].duration_since(times[0]) >= Duration::from_millis(290),
+      "Stop must respect the minimum interval"
+    );
+  }
+
+  #[tokio::test]
+  async fn rate_limit_acks_stop_only_after_all_writes_sent() {
+    let ((writes, times), sender, task) = spawn_rate_limited_task(Duration::from_millis(100));
+
+    // Two distinct channels in one stop: each must land, spaced apart, and the
+    // ack must only fire once both are written.
+    let (stop, ack) =
+      DeviceTaskMessage::acknowledged(vec![rotate_direction_toggle_write(), rotate_speed_write(0)]);
+    sender.send(stop).await.unwrap();
+    tokio::time::timeout(Duration::from_millis(500), ack)
+      .await
+      .expect("Stop must be acknowledged once the limiter drains")
+      .expect("Ack must be sent");
+
+    assert_eq!(
+      writes.lock().expect("Test mutex poisoned").len(),
+      2,
+      "Ack must not fire before every stop write reached hardware"
+    );
+    drop(sender);
+    let _ = task.await;
+
+    let times = times.lock().expect("Test mutex poisoned");
+    assert!(times[1].duration_since(times[0]) >= Duration::from_millis(90));
+  }
+
+  fn channel_write(id: u128, value: u8) -> HardwareCommand {
+    HardwareWriteCmd::new(
+      &[Uuid::from_u128(id)],
+      Endpoint::Tx,
+      format!("Ch{id}:{value};").into_bytes(),
+      false,
+    )
+    .into()
+  }
+
+  #[tokio::test]
+  async fn rate_limit_stop_queues_behind_unrelated_pending_writes() {
+    let ((writes, _times), sender, task) = spawn_rate_limited_task(Duration::from_millis(100));
+
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![channel_write(
+        1, 1,
+      )]))
+      .await
+      .unwrap();
+    async_manager::sleep(Duration::from_millis(20)).await;
+    // Two unrelated writes queue up behind the interval.
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        channel_write(2, 1),
+        channel_write(3, 1),
+      ]))
+      .await
+      .unwrap();
+    let (stop, ack) = DeviceTaskMessage::acknowledged(vec![channel_write(4, 0)]);
+    sender.send(stop).await.unwrap();
+
+    async_manager::sleep(Duration::from_millis(500)).await;
+    drop(sender);
+    let _ = task.await;
+    let _ = ack.await;
+
+    let recorded = writes.lock().expect("Test mutex poisoned");
+    let datas: Vec<&[u8]> = recorded.iter().map(|w| w.data().as_slice()).collect();
+    assert_eq!(
+      datas,
+      vec![
+        &b"Ch1:1;"[..],
+        &b"Ch2:1;"[..],
+        &b"Ch3:1;"[..],
+        &b"Ch4:0;"[..]
+      ],
+      "A non-superseding stop must stay FIFO so nothing buffered earlier can follow it"
+    );
+  }
+
+  #[tokio::test]
+  async fn rate_limit_device_wide_stop_drops_buffered_writes() {
+    let ((writes, _times), sender, task) = spawn_rate_limited_task(Duration::from_millis(100));
+
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![channel_write(
+        1, 1,
+      )]))
+      .await
+      .unwrap();
+    async_manager::sleep(Duration::from_millis(20)).await;
+    // Buffered "start" writes on channels the stop does not itself cover.
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        channel_write(2, 1),
+        channel_write(3, 1),
+      ]))
+      .await
+      .unwrap();
+    let (stop, ack) = DeviceTaskMessage::acknowledged_superseding(vec![channel_write(4, 0)]);
+    sender.send(stop).await.unwrap();
+
+    async_manager::sleep(Duration::from_millis(500)).await;
+    drop(sender);
+    let _ = task.await;
+    let _ = ack.await;
+
+    let recorded = writes.lock().expect("Test mutex poisoned");
+    let datas: Vec<&[u8]> = recorded.iter().map(|w| w.data().as_slice()).collect();
+    assert_eq!(
+      datas,
+      vec![&b"Ch1:1;"[..], &b"Ch4:0;"[..]],
+      "No buffered write may be sent after a device-wide stop"
+    );
+  }
+
+  #[tokio::test]
+  async fn rate_limit_dedupes_within_first_batch() {
+    let ((writes, _times), sender, task) = spawn_rate_limited_task(Duration::from_millis(100));
+
+    // Same channel twice in one message: only the latest state may reach hardware.
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        channel_write(1, 1),
+        channel_write(1, 2),
+      ]))
+      .await
+      .unwrap();
+    async_manager::sleep(Duration::from_millis(250)).await;
+    drop(sender);
+    let _ = task.await;
+
+    let recorded = writes.lock().expect("Test mutex poisoned");
+    let datas: Vec<&[u8]> = recorded.iter().map(|w| w.data().as_slice()).collect();
+    assert_eq!(datas, vec![&b"Ch1:2;"[..]]);
+  }
+
+  #[tokio::test]
+  async fn rate_limit_holds_keepalive_inside_interval() {
+    let ((writes, _times), sender, task) = spawn_rate_limited_task_with_keepalive(
+      Duration::from_millis(400),
+      true,
+      ProtocolKeepaliveStrategy::RepeatLastPacketStrategyWithTiming(Duration::from_millis(50)),
+    );
+
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![channel_write(
+        1, 1,
+      )]))
+      .await
+      .unwrap();
+    // The keepalive timer is due well before the interval ends; it must not write.
+    async_manager::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+      writes.lock().expect("Test mutex poisoned").len(),
+      1,
+      "Keepalive must not be written inside the minimum command interval"
+    );
+
+    // Once the interval has elapsed the keepalive resumes.
+    async_manager::sleep(Duration::from_millis(400)).await;
+    drop(sender);
+    let _ = task.await;
+    assert!(
+      writes.lock().expect("Test mutex poisoned").len() >= 2,
+      "Keepalive must resume after the interval"
+    );
+  }
+
+  #[tokio::test]
+  async fn rate_limit_paces_pending_writes_when_channel_closes() {
+    let ((writes, times), sender, task) = spawn_rate_limited_task(Duration::from_millis(100));
+
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        rotate_direction_toggle_write(),
+        rotate_speed_write(0),
+      ]))
+      .await
+      .unwrap();
+    async_manager::sleep(Duration::from_millis(20)).await;
+    drop(sender);
+    let _ = task.await;
+
+    assert_eq!(writes.lock().expect("Test mutex poisoned").len(), 2);
+    let times = times.lock().expect("Test mutex poisoned");
+    assert!(
+      times[1].duration_since(times[0]) >= Duration::from_millis(90),
+      "Teardown flush must stay paced"
     );
   }
 }
