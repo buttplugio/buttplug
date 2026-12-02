@@ -15,12 +15,15 @@
 //! - Heat (Ember): `B0 04 <on> 00 <level 0–2> 00`, no `AA` trailer.
 //! - Battery: write `B0 00`, the reply on rx is `B0 00 …` with the percentage at byte 5.
 //! - Frames sent back to back are lost (the toys only take write-without-response). Spacing comes
-//!   from `message_gap_ms` in `velvet.yml` (60 ms; Ember 250 ms, which it needs after a heat
-//!   frame), which the device task applies between all writes.
-//! - Eclipse ignores a change of *which* motor runs while one is running: the firmware needs the
-//!   zero frame and a pause (300 ms on hardware, Eclipse's message gap) before the new frame.
-//!   The zero frame has its own command id so batching keeps it; a newer motor command still
-//!   replaces the frame after it. Strength changes on the same motor(s) are a single frame.
+//!   from `min_command_interval_ms` in `velvet.yml` (60 ms; Ember 250 ms, which it needs after a
+//!   heat frame), which the device task's rate limiter applies between all writes.
+//! - Eclipse ignores a change of *which* motor runs: the firmware needs the zero frame and a pause
+//!   (300 ms on hardware, Eclipse's command interval) before the new frame. The zero frame has its
+//!   own command id so dedupe keeps it; a newer motor command still replaces the frame after it.
+//!   The switch is judged against the motors of the last *non-zero* frame, not the last request:
+//!   a stop and a restart on the other motor can be deduped into one write, so the toy may never
+//!   see the stop. A restart on the other motor after a real stop gets one extra zero frame,
+//!   which is harmless. Strength changes on the same motor(s) are a single frame.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -79,8 +82,10 @@ impl ProtocolInitializer for VelvetInitializer {
 
 pub struct Velvet {
   dual: bool,
-  /// Last levels sent: [motor1, motor2].
+  /// Last levels requested: [motor1, motor2].
   motors: [AtomicU8; 2],
+  /// Which motors ran in the last non-zero frame (bit 0 motor 1, bit 1 motor 2; 0 = none yet).
+  last_running: AtomicU8,
 }
 
 fn write(command_id: Uuid, frame: Vec<u8>) -> HardwareCommand {
@@ -96,6 +101,7 @@ impl Velvet {
     Self {
       dual,
       motors: [const { AtomicU8::new(0) }; 2],
+      last_running: AtomicU8::new(0),
     }
   }
 }
@@ -123,11 +129,16 @@ impl ProtocolHandler for Velvet {
     after[slot] = level;
     self.motors[slot].store(level, Ordering::Relaxed);
 
-    let running = |m: [u8; 2]| (m[0] > 0, m[1] > 0);
-    let switching = before != [0, 0] && after != [0, 0] && running(before) != running(after);
+    let running = (after[0] > 0) as u8 | ((after[1] > 0) as u8) << 1;
+    let switching = if running == 0 {
+      false
+    } else {
+      let last = self.last_running.swap(running, Ordering::Relaxed);
+      last != 0 && last != running
+    };
     let frame = write(MOTOR_COMMAND_ID, motor_frame(after[0], after[1]));
     if switching {
-      // Eclipse: zero frame first; the device task spaces the new frame a message gap after it.
+      // Eclipse: zero frame first; the rate limiter spaces the new frame an interval after it.
       Ok(vec![
         write(MOTOR_SWITCH_COMMAND_ID, motor_frame(0, 0)),
         frame,
