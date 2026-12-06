@@ -24,7 +24,7 @@ impl ProtocolHandler for SvakomAlexV2 {
     ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy
   }
 
-  fn handle_output_vibrate_cmd(
+  fn handle_output_oscillate_cmd(
     &self,
     _feature_index: u32,
     feature_id: Uuid,
@@ -34,7 +34,7 @@ impl ProtocolHandler for SvakomAlexV2 {
       HardwareWriteCmd::new(
         &[feature_id],
         Endpoint::Tx,
-        [0x55, 3, 3, 0, speed as u8, speed as u8 + 5].to_vec(),
+        [0x55, 0x04, 0x00, 0x00, 0x00, speed as u8, 0xaa].to_vec(),
         false,
       )
       .into(),

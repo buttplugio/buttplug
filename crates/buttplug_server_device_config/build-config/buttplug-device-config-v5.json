@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 88
+    "minor": 89
   },
   "protocols": {
     "activejoy": {
@@ -23088,10 +23088,10 @@
             "id": "807083a6-aca2-499d-84c0-fe1e8884f222",
             "index": 0,
             "output": {
-              "vibrate": {
+              "oscillate": {
                 "value": [
                   0,
-                  3
+                  255
                 ]
               }
             }
