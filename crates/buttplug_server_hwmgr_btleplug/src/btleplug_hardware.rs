@@ -111,12 +111,16 @@ impl<T: Peripheral> HardwareConnector for BtleplugHardwareConnector<T> {
         );
         return Err(return_err);
       }
-      if let Err(err) = self.device.discover_services().await {
-        error!("BTLEPlug error discovering characteristics: {:?}", err);
-        return Err(ButtplugDeviceError::DeviceConnectionError(format!(
-          "BTLEPlug error discovering characteristics: {err:?}"
-        )));
-      }
+    }
+    // Always resolve services, also when the device was already connected (left connected by a previous
+    // engine process, BlueZ auto-connect, or another GATT client): btleplug hands out a fresh peripheral
+    // with an empty service list for every discovery, and without this the endpoint map stays empty and
+    // the protocol initializer fails with InvalidEndpoint on its first subscribe.
+    if let Err(err) = self.device.discover_services().await {
+      error!("BTLEPlug error discovering characteristics: {:?}", err);
+      return Err(ButtplugDeviceError::DeviceConnectionError(format!(
+        "BTLEPlug error discovering characteristics: {err:?}"
+      )));
     }
     Ok(Box::new(BtleplugHardwareSpecializer::new(
       &self.name,
