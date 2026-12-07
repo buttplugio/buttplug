@@ -283,6 +283,28 @@ pub trait ProtocolHandler: Sync + Send {
     }
   }
 
+  /// Hardware commands that halt a position (linear) feature where it currently is.
+  ///
+  /// Position outputs have no "zero" value, so the generic StopCmd path cannot build a stop message
+  /// for them and a running move simply continues to its target. Protocols whose hardware has a real
+  /// stop command override this; `None` (the default) keeps the upstream behaviour.
+  fn handle_position_stop_cmd(
+    &self,
+    _feature_index: u32,
+    _feature_id: Uuid,
+  ) -> Option<Result<Vec<HardwareCommand>, ButtplugDeviceError>> {
+    None
+  }
+
+  /// Whether an output command equal to the feature's last one may be skipped.
+  ///
+  /// Fine for target based outputs. A protocol that streams commands as points on a timeline (The Handy
+  /// HSP) needs every one of them: the same position with the same duration again is the next point of a
+  /// hold or of a peak, dropping it leaves a gap in the stream.
+  fn deduplicate_output_commands(&self) -> bool {
+    true
+  }
+
   fn handle_output_vibrate_cmd(
     &self,
     _feature_index: u32,

@@ -318,7 +318,8 @@ impl DeviceHandle {
     &self,
     msg: &CheckedOutputCmdV4,
   ) -> Option<Result<Vec<HardwareCommand>, ButtplugError>> {
-    if let Some(last_msg) = self.last_output_command.get(&msg.feature_id())
+    if self.handler.deduplicate_output_commands()
+      && let Some(last_msg) = self.last_output_command.get(&msg.feature_id())
       && *last_msg == *msg
     {
       trace!("No commands generated for incoming device packet, skipping and returning success.");
@@ -385,6 +386,30 @@ impl DeviceHandle {
             .is_none_or(|i| i == checked.feature_index())
           && let Some(Ok(cmds)) = self.output_cmd_hardware_commands(checked)
         {
+          hardware_commands.extend(cmds);
+        }
+      }
+      // Position outputs have no generic stop message (see the stop command generation below), so a
+      // running move would continue to its target. Ask the protocol for a real stop instead.
+      for (index, feature) in self.definition.features().iter() {
+        if msg.feature_index().is_some_and(|i| i != *index) {
+          continue;
+        }
+        let has_position_output = feature.output.iter().any(|o| {
+          !o.is_disabled()
+            && matches!(
+              o,
+              ServerDeviceFeatureOutput::Position(_)
+                | ServerDeviceFeatureOutput::HwPositionWithDuration(_)
+            )
+        });
+        if !has_position_output {
+          continue;
+        }
+        if let Some(Ok(cmds)) = self.handler.handle_position_stop_cmd(*index, feature.id()) {
+          // The device no longer does what the last command asked for: repeating that very command
+          // after the stop (resume) must reach the hardware again instead of being deduplicated.
+          self.last_output_command.remove(&feature.id());
           hardware_commands.extend(cmds);
         }
       }
