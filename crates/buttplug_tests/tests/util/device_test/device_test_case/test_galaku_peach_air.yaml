@@ -1,0 +1,62 @@
+devices:
+  - identifier:
+      name: "K133"
+    expected_name: "Galaku Peach Air"
+device_commands:
+  # Vibrate 50%
+  - !Messages
+      device_index: 0
+      messages:
+        - !Scalar
+          - Index: 0
+            Scalar: 0.5
+            ActuatorType: Vibrate
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [ 0x23, 0x81, 0xBB, 0xAB, 0xD2, 0x7B, 0x44, 0x61, 0x3B, 0xA3, 0x3B, 0xE4 ]
+            write_with_response: false
+  # Vibrate 0%
+  - !Messages
+      device_index: 0
+      messages:
+        - !Scalar
+          - Index: 0
+            Scalar: 0
+            ActuatorType: Vibrate
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [ 0x23, 0x81, 0xBB, 0xAB, 0xD2, 0x7B, 0x44, 0x33, 0xBB, 0xA3, 0x3B, 0xF2 ]
+            write_with_response: false
+  # Suction (Constrict) 50%
+  - !Messages
+      device_index: 0
+      messages:
+        - !Scalar
+          - Index: 1
+            Scalar: 0.5
+            ActuatorType: Constrict
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [ 0x23, 0x81, 0xBB, 0xAB, 0xD2, 0x7B, 0x44, 0x33, 0xED, 0x43, 0x3B, 0xE4 ]
+            write_with_response: false
+  # Stop
+  - !Messages
+      device_index: 0
+      messages:
+        - !Stop
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [ 0x23, 0x81, 0xBB, 0xAB, 0xD2, 0x7B, 0x44, 0x33, 0xBB, 0xA3, 0x3B, 0xF2 ]
+            write_with_response: false
