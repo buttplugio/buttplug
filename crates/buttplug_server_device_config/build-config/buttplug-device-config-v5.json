@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 86
+    "minor": 87
   },
   "protocols": {
     "activejoy": {
@@ -1699,7 +1699,8 @@
               "GK25",
               "AC695X_1(BLE)",
               "GX33",
-              "WSXK"
+              "WSXK",
+              "K133"
             ],
             "services": {
               "00001000-0000-1000-8000-00805f9b34fb": {
@@ -4441,6 +4442,59 @@
             "WSXK"
           ],
           "name": "Galaku Starry Sky CUP"
+        },
+        {
+          "features": [
+            {
+              "description": "vibrate",
+              "id": "44a3bf69-7c32-4118-a506-f62bc55c0686",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Suction Pump",
+              "id": "39718e27-896a-49fa-afd1-0a2f8cbd37ce",
+              "index": 1,
+              "output": {
+                "constrict": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "battery Level",
+              "id": "7eedde3a-28d3-45d0-80b6-d0e78d50a9aa",
+              "index": 2,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "b5bb69b5-f3b1-4fae-aa41-09fa12d91df2",
+          "identifier": [
+            "K133"
+          ],
+          "name": "Galaku Peach Air"
         }
       ],
       "defaults": {
