@@ -323,10 +323,20 @@ impl ProtocolHandler for Galaku {
             if endpoint != Endpoint::RxBLEBattery {
               continue;
             }
+            let level = if device.name() == "K133" {
+              k133_battery_level(&data).ok_or_else(|| {
+                ButtplugDeviceError::ProtocolSpecificError(
+                  "Galaku".to_owned(),
+                  "Invalid K133 battery reply".to_owned(),
+                )
+              })?
+            } else {
+              data[0]
+            };
             let battery_reading = InputReadingV4::new(
               device_index,
               feature_index,
-              InputTypeReading::Battery(InputValue::new(data[0])),
+              InputTypeReading::Battery(InputValue::new(level)),
             );
             Ok(battery_reading)
           }
@@ -342,5 +352,39 @@ impl ProtocolHandler for Galaku {
       ))
     }
     .boxed()
+  }
+}
+
+fn k133_battery_level(packet: &[u8]) -> Option<u8> {
+  let mut decoded = [0u8; 12];
+  if packet.len() != decoded.len() {
+    return None;
+  }
+  decoded[0] = packet[0];
+  for i in 1..decoded.len() {
+    let key = get_tab_key(packet[i - 1] as usize, i) as u8;
+    decoded[i] = packet[i].wrapping_sub(key) ^ packet[0] ^ key;
+  }
+  let checksum = decoded[..11].iter().copied().fold(0u8, u8::wrapping_add);
+  (decoded[1..4] == [0xa0, 0xb1, 1] && decoded[4] <= 100 && checksum == decoded[11])
+    .then_some(decoded[4])
+}
+
+#[cfg(test)]
+mod tests {
+  use super::k133_battery_level;
+
+  #[test]
+  fn k133_full_charge_replies() {
+    for packet in [
+      [0x07, 0x27, 0x36, 0x46, 0x8b, 0x17, 0x67, 0x47, 0xd7, 0x46, 0x37, 0x3d],
+      [0x63, 0xcb, 0xda, 0x62, 0xa7, 0x73, 0x83, 0x63, 0x7b, 0xe2, 0x9b, 0xfd],
+    ] {
+      assert_eq!(k133_battery_level(&packet), Some(100));
+      let mut corrupt = packet;
+      corrupt[11] ^= 1;
+      assert_eq!(k133_battery_level(&corrupt), None);
+      assert_eq!(k133_battery_level(&packet[..11]), None);
+    }
   }
 }
