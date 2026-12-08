@@ -1616,6 +1616,37 @@ configurations:
         - Read
     index: 1
   id: 938f9e14-3d1d-4778-821a-a1c17bb42936
+- identifier:
+  - K133
+  name: Galaku Peach Air
+  features:
+  - description: vibrate
+    id: 44a3bf69-7c32-4118-a506-f62bc55c0686
+    output:
+      vibrate:
+        value:
+        - 0
+        - 100
+    index: 0
+  - description: Suction Pump
+    id: 39718e27-896a-49fa-afd1-0a2f8cbd37ce
+    output:
+      constrict:
+        value:
+        - 0
+        - 100
+    index: 1
+  - description: battery Level
+    id: 7eedde3a-28d3-45d0-80b6-d0e78d50a9aa
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
+  id: b5bb69b5-f3b1-4fae-aa41-09fa12d91df2
 communication:
 - btle:
     names:
@@ -1734,6 +1765,7 @@ communication:
     - AC695X_1(BLE)
     - GX33
     - WSXK
+    - K133
     services:
       00001000-0000-1000-8000-00805f9b34fb:
         tx: 00001001-0000-1000-8000-00805f9b34fb
