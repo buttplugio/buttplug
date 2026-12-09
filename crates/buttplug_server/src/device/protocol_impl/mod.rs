@@ -128,6 +128,7 @@ pub mod tryfun_rock;
 pub mod umove;
 pub mod utimi;
 pub mod vibcrafter;
+pub mod vibesonly;
 pub mod vibio;
 pub mod vibratissimo;
 pub mod vorze_sa;
@@ -602,6 +603,10 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
   add_to_protocol_map(
     &mut map,
     vibcrafter::setup::VibCrafterIdentifierFactory::default(),
+  );
+  add_to_protocol_map(
+    &mut map,
+    vibesonly::setup::VibesOnlyIdentifierFactory::default(),
   );
   add_to_protocol_map(&mut map, vibio::setup::VibioIdentifierFactory::default());
   add_to_protocol_map(
