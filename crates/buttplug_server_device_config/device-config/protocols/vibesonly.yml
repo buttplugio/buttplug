@@ -1,0 +1,252 @@
+---
+defaults:
+  name: VibesOnly Device
+  features:
+  - id: 774aef7e-606f-402a-8231-dc7fb0108543
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 0
+  - id: 92256061-01fb-484e-a0ac-fbf869affb54
+    output:
+      led:
+        value:
+        - 0
+        - 1
+    index: 1
+  - description: Battery Level
+    id: 7efde7a1-d720-4287-a4c0-37650ba340d3
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
+  id: 02d31317-11cf-424a-88c8-2bf89b8a90c0
+configurations:
+- identifier:
+  - Rayna Vibe
+  name: Vibes Only Rayna
+  features:
+  - id: d02b67fe-7284-45dd-b747-9beb30c16160
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 0
+  - id: 8da44398-ca51-4fbd-bc8d-d2b0d1b291cb
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 1
+  - id: 5e6ea546-caa6-41a8-ac9a-773450bc7972
+    output:
+      led:
+        value:
+        - 0
+        - 1
+    index: 2
+  - description: Battery Level
+    id: 8068d512-f814-48fb-b91a-b279932e6fc5
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 3
+  id: f02bf3be-03a5-40ac-9186-59775f80f647
+- identifier:
+  - Lucy Vibe
+  name: Vibes Only Lucy
+  id: 881efc7d-d713-4595-85fe-feb3ba86d3cd
+- identifier:
+  - Bond Band
+  name: Vibes Only Bond Band
+  id: 7b99d2b7-2d6f-4d6b-b4b0-5a0e7f9f9d44
+- identifier:
+  - Becka
+  name: Vibes Only Becka
+  features:
+  - id: 6433aa09-0415-474d-afe8-59e4f3e844d6
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 0
+  - id: 5a0ce904-97d0-4b7f-bc7b-bf3c3a3c669e
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 1
+  - id: 5c52fc12-b17e-4e1d-91fe-adbba5c0e21f
+    output:
+      led:
+        value:
+        - 0
+        - 1
+    index: 2
+  - description: Battery Level
+    id: 253006bb-f9e2-4c1d-a55b-0419fcff1bb5
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 3
+  id: 2b7feb1f-a834-465f-a9a4-1d4b8b3f5d6e
+- identifier:
+  - Vibe Bracelet
+  name: Vibes Only Vibe Bag Charm
+  id: 3c9f5f47-a2b0-4c1f-9e6a-1f2d3c4b5a69
+- identifier:
+  - Ashley Max
+  name: Vibes Only Ashley Max
+  id: 4d1c6e83-7f52-4b46-8c1e-2a3b4c5d6e7f
+- identifier:
+  - Casey
+  name: Vibes Only Casey
+  features:
+  - id: 25bd2067-10f1-4aa3-9dc2-19176661cecb
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 0
+  - id: 6dfd9501-3aae-462c-9f7c-6a78945fe90e
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 1
+  - id: c1aa94a8-9c91-434d-9315-a14d0ae7749a
+    output:
+      led:
+        value:
+        - 0
+        - 1
+    index: 2
+  - description: Battery Level
+    id: 247a6667-7175-4897-884e-b304de86768f
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 3
+  id: 5e2a8c94-1b6d-4f3e-9a7c-8d1e2f3a4b5c
+- identifier:
+  - Poppy
+  name: Vibes Only Poppy
+  id: 6f3b9d05-2c7e-4a8f-9b1d-3e4f5a6b7c8d
+- identifier:
+  - Scarlett
+  name: Vibes Only Scarlett
+  id: e133dc8b-b929-41a3-9a6a-c54abbeb7577
+- identifier:
+  - Farrah
+  name: Vibes Only Farrah
+  id: 14e42e3f-bece-47f9-b781-8975f9b0a27a
+- identifier:
+  - Richard Ring
+  name: Vibes Only Richard Ring
+  id: 5bba5a56-bd2e-4bd7-a626-a6049254dc49
+- identifier:
+  - Allison Wonderland
+  name: Vibes Only Allison Wonderland
+  features:
+  - id: 23e64c18-4e28-4e0b-b74d-18df7ebec3af
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 0
+  - id: 9ca1b08b-e5b2-4180-b031-042b99e09572
+    output:
+      vibrate:
+        value:
+        - 0
+        - 99
+    index: 1
+  - id: 1fb826a1-d982-4404-a381-4aff49b8f42d
+    output:
+      led:
+        value:
+        - 0
+        - 1
+    index: 2
+  - description: Battery Level
+    id: a61c7f64-9e87-4f86-9222-7c17d5f0af92
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 3
+  id: 269dbd10-af03-4e7c-af59-17e662273cc0
+- identifier:
+  - Debbie
+  name: Vibes Only Debbie
+  id: 98bdad1e-b57e-40f7-91c8-179d06f453c0
+- identifier:
+  - Analise Vibe
+  name: Vibes Only Analise
+  id: 997cd0a8-2d3a-4f27-a598-503102a25b59
+- identifier:
+  - Ashley Wand
+  - Ashley
+  name: Vibes Only Ashley Wand
+  id: c01bd4fd-6dab-470b-a757-b5b913da5546
+- identifier:
+  - Gigi Vibe
+  name: Vibes Only Gigi
+  id: ada6744f-2487-41f9-ba07-200c695736df
+- identifier:
+  - Charlie
+  name: Vibes Only Charlie
+  id: 559c73d3-6d3b-4f45-9a16-f3caaa08def7
+communication:
+- btle:
+    names:
+    - Rayna Vibe
+    - Lucy Vibe
+    - Bond Band
+    - Becka
+    - Vibe Bracelet
+    - Ashley Max
+    - Casey
+    - Poppy
+    - Scarlett
+    - Farrah
+    - Richard Ring
+    - Allison Wonderland
+    - Debbie
+    - Analise Vibe
+    - Ashley Wand
+    - Ashley
+    - Gigi Vibe
+    - Charlie
+    services:
+      53300011-0050-4bd4-bbe5-a6920e4c5663:
+        tx: 53300012-0050-4bd4-bbe5-a6920e4c5663
+        rx: 53300013-0050-4bd4-bbe5-a6920e4c5663
