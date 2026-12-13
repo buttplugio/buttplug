@@ -495,4 +495,24 @@ mod test {
       "snake_case single_motor_vibrate_cmd key leaked into v1 output: {output}"
     );
   }
+
+  #[test]
+  fn test_v4_disconnect_deserialization() {
+    use buttplug_core::message::ButtplugMessage;
+
+    let serializer = ButtplugServerJSONSerializer::default();
+    serializer.force_message_version(&ButtplugMessageSpecVersion::Version4);
+    let messages = serializer
+      .deserialize(&ButtplugSerializedMessage::Text(
+        r#"[{"Disconnect":{"Id":4}}]"#.to_owned(),
+      ))
+      .expect("v4 Disconnect message should deserialize");
+    assert_eq!(messages.len(), 1);
+    match &messages[0] {
+      ButtplugClientMessageVariant::V4(ButtplugClientMessageV4::Disconnect(msg)) => {
+        assert_eq!(msg.id(), 4);
+      }
+      other => panic!("expected v4 Disconnect message, got: {other:?}"),
+    }
+  }
 }

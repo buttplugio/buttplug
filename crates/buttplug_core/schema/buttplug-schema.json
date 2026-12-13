@@ -696,6 +696,15 @@
         "required": [
           "Id"
         ]
+      },
+      "Disconnect": {
+        "type": "object",
+        "description": "Request for the server to disconnect the client.",
+        "anyOf": [
+          {
+            "$ref": "#/components/ClientIdMessage"
+          }
+        ]
       }
     },
     "SpecV3Messages": {
@@ -1991,6 +2000,9 @@
         "properties": {
           "DeviceList": {
             "$ref": "#/messages/SpecV4Messages/DeviceList"
+          },
+          "Disconnect": {
+            "$ref": "#/messages/SpecV4Messages/Disconnect"
           },
           "Error": {
             "$ref": "#/messages/SpecV0Messages/Error"

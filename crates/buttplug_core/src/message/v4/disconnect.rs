@@ -44,4 +44,44 @@ mod test {
     msg.set_id(0);
     assert!(msg.is_valid().is_err());
   }
+
+  #[test]
+  fn test_disconnect_schema_validation() {
+    use crate::message::serializer::json_serializer::{
+      create_message_validator,
+      deserialize_to_message,
+      vec_to_protocol_json,
+    };
+
+    let validator = create_message_validator();
+
+    let messages = deserialize_to_message::<ButtplugClientMessageV4>(
+      Some(&validator),
+      r#"[{"Disconnect":{"Id":4}}]"#,
+    )
+    .expect("v4 Disconnect message should pass JSON schema validation");
+    assert_eq!(messages.len(), 1);
+    match &messages[0] {
+      ButtplugClientMessageV4::Disconnect(msg) => assert_eq!(msg.id(), 4),
+      other => panic!("Expected Disconnect variant, got {other:?}"),
+    }
+
+    let serialized = vec_to_protocol_json(&validator, &messages)
+      .expect("v4 Disconnect message should serialize and pass JSON schema validation");
+    assert_eq!(serialized, r#"[{"Disconnect":{"Id":4}}]"#);
+
+    assert!(
+      deserialize_to_message::<ButtplugClientMessageV4>(
+        Some(&validator),
+        r#"[{"Disconnect":{"Id":0}}]"#,
+      )
+      .is_err(),
+      "Disconnect with system Id 0 should fail JSON schema validation"
+    );
+    assert!(
+      deserialize_to_message::<ButtplugClientMessageV4>(Some(&validator), r#"[{"Disconnect":{}}]"#)
+        .is_err(),
+      "Disconnect without Id should fail JSON schema validation"
+    );
+  }
 }
