@@ -158,6 +158,115 @@ fn log_reply(reply: &str, transport: Transport) {
   }
 }
 
+// Mercury Readings telemetry decoding, ready for a future sensor subscription.
+const TELEMETRY_MIN_LEN: usize = 14;
+const PRESSURE_CURRENT: usize = 0;
+const PRESSURE_SEEK_TARGET: usize = 1;
+const PRESSURE_STROKE_MEAN: usize = 2;
+const PRESSURE_STROKE_LENGTH: usize = 3;
+const PRESSURE_FEATURE_COUNT: usize = 4;
+
+// Map the device's 0-65535 pressure scale linearly to -90 through +20 PSI.
+// To use another unit, change the conversion and update its callers, labels,
+// and any future client-facing ranges and integer representation accordingly.
+fn pressure_psi(raw: u16) -> f64 {
+  (raw as f64 / 65535.0) * 110.0 - 90.0
+}
+
+// Pressure fields remain in the device's raw scale until converted.
+struct Telemetry {
+  // Bits indicate fault, stop requested, running, moving up, moving down, and seeking pressure.
+  status: u8,
+  // Current motor speed on the device's 0-255 scale.
+  speed_raw: u8,
+  // Target pressure for pressure-seeking mode.
+  seek_target: u16,
+  // Average pressure during the current stroke.
+  stroke_mean: u16,
+  // Pressure swing across the current stroke.
+  stroke_length: u16,
+  // Device time to which the sample offsets are relative.
+  time_base_ms: u32,
+  // Millisecond offsets and raw pressure readings; the latest is the current pressure.
+  samples: Vec<(u16, u16)>,
+}
+
+impl Telemetry {
+  fn parse(data: &[u8]) -> Option<Self> {
+    if data.len() < TELEMETRY_MIN_LEN {
+      debug!(
+        "TS-Code telemetry: short frame ({} bytes): {:02x?}",
+        data.len(),
+        data
+      );
+      return None;
+    }
+
+    let sample_count = data[13] as usize;
+    let sample_data = &data[TELEMETRY_MIN_LEN..];
+    if sample_data.len() / 4 < sample_count {
+      warn!("TS-Code telemetry: frame is missing pressure samples");
+      return None;
+    }
+
+    let u16_at = |i: usize| u16::from_le_bytes([data[i], data[i + 1]]);
+    let samples = sample_data
+      .chunks_exact(4)
+      .take(sample_count)
+      .map(|sample| {
+        (
+          u16::from_le_bytes([sample[0], sample[1]]),
+          u16::from_le_bytes([sample[2], sample[3]]),
+        )
+      })
+      .collect();
+    Some(Self {
+      status: data[0],
+      speed_raw: data[2],
+      seek_target: u16_at(3),
+      stroke_mean: u16_at(5),
+      stroke_length: u16_at(7),
+      time_base_ms: u32::from_le_bytes([data[9], data[10], data[11], data[12]]),
+      samples,
+    })
+  }
+
+  // Return pressures in PSI; a frame without samples has no current value.
+  fn pressures(&self) -> [Option<f64>; PRESSURE_FEATURE_COUNT] {
+    let mut values = [None; PRESSURE_FEATURE_COUNT];
+    values[PRESSURE_CURRENT] = self.samples.last().map(|(_, raw)| pressure_psi(*raw));
+    values[PRESSURE_SEEK_TARGET] = Some(pressure_psi(self.seek_target));
+    values[PRESSURE_STROKE_MEAN] = Some(pressure_psi(self.stroke_mean));
+    values[PRESSURE_STROKE_LENGTH] = Some(pressure_psi(self.stroke_length));
+    values
+  }
+
+  fn log(&self) {
+    let status = self.status;
+    let readings: Vec<String> = self
+      .samples
+      .iter()
+      .map(|(delta_ms, raw)| format!("+{delta_ms}ms {:.2}", pressure_psi(*raw)))
+      .collect();
+    debug!(
+      "TS-Code telemetry: status={status:#04x} (fault={} stop_req={} running={} up={} down={} seek={}) speed_raw={} seek_target={:.2}psi stroke_mean={:.2}psi stroke_length={:.2}psi time_base={}ms readings[{}]=[{}]",
+      status & 0x01 != 0,
+      status & 0x02 != 0,
+      status & 0x04 != 0,
+      status & 0x08 != 0,
+      status & 0x10 != 0,
+      status & 0x20 != 0,
+      self.speed_raw,
+      pressure_psi(self.seek_target),
+      pressure_psi(self.stroke_mean),
+      pressure_psi(self.stroke_length),
+      self.time_base_ms,
+      readings.len(),
+      readings.join(", "),
+    );
+  }
+}
+
 // Subscribe to command replies and keep the listener alive until disconnection.
 #[async_trait]
 impl ProtocolInitializer for TSCodeInitializer {
