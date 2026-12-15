@@ -89,6 +89,10 @@ impl ProtocolInitializer for DGLabInitializer {
       .features()
       .values()
       .any(|x| x.contains_input(InputType::Pressure));
+    let has_outputs = device_definition
+      .features()
+      .values()
+      .any(|x| x.has_output());
     let msg = HardwareWriteCmd::new(
       &[DGLAB_PROTOCOL_UUID],
       Endpoint::Tx,
@@ -97,7 +101,9 @@ impl ProtocolInitializer for DGLabInitializer {
     );
     hardware.write_value(&msg).await?;
 
-    buttplug_core::spawn!("DGLabWaveform", dglab_waveform(hardware.clone(),));
+    if has_outputs {
+      buttplug_core::spawn!("DGLabWaveform", dglab_waveform(hardware.clone(),));
+    }
     Ok(Arc::new(DGLab::default()))
   }
 }
@@ -208,16 +214,16 @@ impl ProtocolHandler for DGLab {
                 continue;
               }
               // Extract our two pressure values.
-              let presure: i32 = i16::from_le_bytes([data[8], data[9]]) as i32 * 10;
-              debug!("DGLab Reading {} {}", subscribed_sensors, presure);
+              let pressure: i32 = i16::from_le_bytes([data[8], data[9]]) as i32 * 10;
+              debug!("DGLab Reading {} {}", subscribed_sensors, pressure);
               if (subscribed_sensors & (1 << 0)) > 0
-                && cached_value != presure
+                && cached_value != pressure
                 && sender
                   .send(
                     InputReadingV4::new(
                       device_index,
                       0,
-                      buttplug_core::message::InputTypeReading::Pressure(InputValue::new(presure)),
+                      buttplug_core::message::InputTypeReading::Pressure(InputValue::new(pressure)),
                     )
                     .into(),
                   )
@@ -226,7 +232,7 @@ impl ProtocolHandler for DGLab {
                 debug!("Hardware device listener for DGLab Boost shut down, returning from task.");
                 return;
               }
-              cached_value = presure;
+              cached_value = pressure;
             }
           }
         });
