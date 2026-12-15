@@ -1,0 +1,68 @@
+# Oscillation commands over BLE.
+devices:
+  - identifier:
+      name: "Mercury Control"
+    expected_name: "Maus-Tec Mercury Control"
+device_init:
+  - !Commands
+      device_index: 0
+      commands:
+        - !Subscribe
+          endpoint: rx
+device_commands:
+  - !VersionGated
+      min_spec_version: 3
+      commands:
+        - !Messages
+            device_index: 0
+            messages:
+              - !Scalar
+                - Index: 0
+                  Scalar: 0.5
+                  ActuatorType: Oscillate
+        - !Commands
+            device_index: 0
+            commands:
+              - !Write
+                  endpoint: tx
+                  data: [84, 48, 48, 32, 66, 86, 49, 50, 56, 32, 81, 48, 10]
+                  write_with_response: true
+        - !Messages
+            device_index: 0
+            messages:
+              - !Scalar
+                - Index: 0
+                  Scalar: 0.0
+                  ActuatorType: Oscillate
+        - !Commands
+            device_index: 0
+            commands:
+              - !Write
+                  endpoint: tx
+                  data: [83, 48, 49, 32, 81, 49, 10]
+                  write_with_response: true
+        - !Messages
+            device_index: 0
+            messages:
+              - !Scalar
+                - Index: 0
+                  Scalar: 1.0
+                  ActuatorType: Oscillate
+        - !Commands
+            device_index: 0
+            commands:
+              - !Write
+                  endpoint: tx
+                  data: [84, 48, 48, 32, 66, 86, 50, 53, 53, 32, 81, 50, 10]
+                  write_with_response: true
+        - !Messages
+            device_index: 0
+            messages:
+              - !Stop
+        - !Commands
+            device_index: 0
+            commands:
+              - !Write
+                  endpoint: tx
+                  data: [83, 48, 49, 32, 81, 51, 10]
+                  write_with_response: true
