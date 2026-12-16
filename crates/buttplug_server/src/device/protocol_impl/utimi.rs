@@ -106,3 +106,11 @@ impl ProtocolHandler for Utimi {
     self.send_command(feature_index, speed)
   }
 }
+
+/*
+Inflation is time based... Not sure how to support this via levels
+a0210100000000aa inflate start
+a0210000000000aa inflate stop
+a0220100000000aa deflate start
+a0220000000000aa deflate stop
+ */
