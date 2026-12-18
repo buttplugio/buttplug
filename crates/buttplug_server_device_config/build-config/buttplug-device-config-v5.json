@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 57
+    "minor": 58
   },
   "protocols": {
     "activejoy": {
@@ -13622,7 +13622,8 @@
               "455a0001-0023-4bd4-bbd5-a6920e4c5653",
               "57440001-0023-4bd4-bbd5-a6920e4c5653",
               "414e0001-0023-4bd4-bbd5-a6920e4c5653",
-              "51420001-0023-4bd4-bbd5-a6920e4c5653"
+              "51420001-0023-4bd4-bbd5-a6920e4c5653",
+              "43450001-0023-4bd4-bbd5-a6920e4c5653"
             ],
             "manufacturer_data": [
               {
@@ -13665,6 +13666,10 @@
               "43420001-0023-4bd4-bbd5-a6920e4c5653": {
                 "rx": "43420003-0023-4bd4-bbd5-a6920e4c5653",
                 "tx": "43420002-0023-4bd4-bbd5-a6920e4c5653"
+              },
+              "43450001-0023-4bd4-bbd5-a6920e4c5653": {
+                "rx": "43450003-0023-4bd4-bbd5-a6920e4c5653",
+                "tx": "43450002-0023-4bd4-bbd5-a6920e4c5653"
               },
               "45410001-0023-4bd4-bbd5-a6920e4c5653": {
                 "rx": "45410003-0023-4bd4-bbd5-a6920e4c5653",
@@ -13962,6 +13967,72 @@
             "C"
           ],
           "name": "Lovense Nora"
+        },
+        {
+          "features": [
+            {
+              "description": "Clitoral Vibe",
+              "id": "8f8b03e6-a05f-40bf-8cf9-2977f55d3035",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    20
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Internal Vibe",
+              "id": "0cdc739a-e0eb-4d7d-8190-7e1a791e48c6",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    20
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Gyration",
+              "id": "89bada39-8350-4613-9186-a8b55faf54dd",
+              "index": 2,
+              "output": {
+                "rotate": {
+                  "value": [
+                    0,
+                    20
+                  ]
+                }
+              }
+            },
+            {
+              "description": "battery Level",
+              "id": "1bfd0d41-80ba-4ca7-972d-bca6be6475ea",
+              "index": 3,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "c80992de-e8cf-46b7-94f1-b18618169c1e",
+          "identifier": [
+            "CE"
+          ],
+          "name": "Lovense Nora 2"
         },
         {
           "features": [
