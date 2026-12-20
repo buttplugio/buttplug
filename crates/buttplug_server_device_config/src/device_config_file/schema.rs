@@ -1018,6 +1018,20 @@ mod tests {
       ))
       .expect("Customized aneros device should resolve");
     assert_eq!(dev.display_name(), &Some("My Aneros".to_owned()));
+    let customized_feature = dev
+      .features()
+      .values()
+      .find(|f| f.base_id == Some(uuid::uuid!("a980bc1a-5554-4293-a75f-6d17bf25ebee")))
+      .expect("Customized vibrate feature should be present");
+    match customized_feature.get_output(buttplug_core::message::OutputType::Vibrate) {
+      Some(crate::ServerDeviceFeatureOutput::Vibrate(props)) => {
+        assert_eq!(
+          props.value.internal(),
+          buttplug_core::util::range::RangeInclusive::new(10, 100)
+        );
+      }
+      other => panic!("Expected vibrate output with user range [10, 100], got {other:?}"),
+    }
     let sim = dcm.simulated_devices();
     assert_eq!(sim.len(), 2);
     assert!(sim[0].address.starts_with("simulated:"));

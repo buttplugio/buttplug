@@ -1386,6 +1386,73 @@ mod test {
         r#"[{"VorzeA10CycloneCmd":{"Id":1,"DeviceIndex":0,"Speed":100,"Clockwise":true}}]"#,
         Expected::Reject,
       ),
+      // 2b. Signed integer bit-width bounds (i8 and i32)
+      (
+        ProtocolTarget::V4Server,
+        "v4 InputReading Rssi i8 underflow",
+        r#"[{"InputReading":{"Id":0,"DeviceIndex":0,"FeatureIndex":0,"Reading":{"Rssi":{"Value":-129}}}}]"#,
+        Expected::Reject,
+      ),
+      (
+        ProtocolTarget::V4Server,
+        "v4 InputReading Rssi i8 min",
+        r#"[{"InputReading":{"Id":0,"DeviceIndex":0,"FeatureIndex":0,"Reading":{"Rssi":{"Value":-128}}}}]"#,
+        Expected::Accept,
+      ),
+      (
+        ProtocolTarget::V4Server,
+        "v4 InputReading Rssi i8 max",
+        r#"[{"InputReading":{"Id":0,"DeviceIndex":0,"FeatureIndex":0,"Reading":{"Rssi":{"Value":127}}}}]"#,
+        Expected::Accept,
+      ),
+      (
+        ProtocolTarget::V4Server,
+        "v4 InputReading Rssi i8 overflow",
+        r#"[{"InputReading":{"Id":0,"DeviceIndex":0,"FeatureIndex":0,"Reading":{"Rssi":{"Value":128}}}}]"#,
+        Expected::Reject,
+      ),
+      (
+        ProtocolTarget::V4Server,
+        "v4 InputReading Pressure i32 underflow",
+        r#"[{"InputReading":{"Id":0,"DeviceIndex":0,"FeatureIndex":0,"Reading":{"Pressure":{"Value":-2147483649}}}}]"#,
+        Expected::Reject,
+      ),
+      (
+        ProtocolTarget::V4Server,
+        "v4 InputReading Pressure i32 min",
+        r#"[{"InputReading":{"Id":0,"DeviceIndex":0,"FeatureIndex":0,"Reading":{"Pressure":{"Value":-2147483648}}}}]"#,
+        Expected::Accept,
+      ),
+      (
+        ProtocolTarget::V4Server,
+        "v4 InputReading Pressure i32 max",
+        r#"[{"InputReading":{"Id":0,"DeviceIndex":0,"FeatureIndex":0,"Reading":{"Pressure":{"Value":2147483647}}}}]"#,
+        Expected::Accept,
+      ),
+      (
+        ProtocolTarget::V4Server,
+        "v4 InputReading Pressure i32 overflow",
+        r#"[{"InputReading":{"Id":0,"DeviceIndex":0,"FeatureIndex":0,"Reading":{"Pressure":{"Value":2147483648}}}}]"#,
+        Expected::Reject,
+      ),
+      (
+        ProtocolTarget::V3Server,
+        "v3 SensorReading Data i32 underflow",
+        r#"[{"SensorReading":{"Id":1,"DeviceIndex":0,"SensorIndex":0,"SensorType":"Pressure","Data":[-2147483649]}}]"#,
+        Expected::Reject,
+      ),
+      (
+        ProtocolTarget::V3Server,
+        "v3 SensorReading Data i32 extrema",
+        r#"[{"SensorReading":{"Id":1,"DeviceIndex":0,"SensorIndex":0,"SensorType":"Pressure","Data":[-2147483648,2147483647]}}]"#,
+        Expected::Accept,
+      ),
+      (
+        ProtocolTarget::V3Server,
+        "v3 SensorReading Data i32 overflow",
+        r#"[{"SensorReading":{"Id":1,"DeviceIndex":0,"SensorIndex":0,"SensorType":"Pressure","Data":[2147483648]}}]"#,
+        Expected::Reject,
+      ),
       // 3. Arrays: empty top-level [] rejected across all versions
       (
         ProtocolTarget::V0Client,
