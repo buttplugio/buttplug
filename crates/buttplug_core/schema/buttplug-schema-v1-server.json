@@ -175,6 +175,7 @@
       "properties": {
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
@@ -209,6 +210,7 @@
         },
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -223,6 +225,7 @@
       "properties": {
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
@@ -244,6 +247,7 @@
       "properties": {
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
@@ -285,6 +289,7 @@
         "Id": {
           "description": "Message Id, used for matching message pairs in remote connection instances.",
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         }
@@ -300,6 +305,7 @@
       "properties": {
         "FeatureCount": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         }
@@ -318,6 +324,7 @@
         "Id": {
           "description": "Message Id, used for matching message pairs in remote connection instances.",
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -345,21 +352,25 @@
       "properties": {
         "BuildVersion": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         },
         "MajorVersion": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "MaxPingTime": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
@@ -368,6 +379,7 @@
         },
         "MinorVersion": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },

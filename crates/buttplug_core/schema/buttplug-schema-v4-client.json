@@ -128,6 +128,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -144,16 +145,19 @@
         },
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "FeatureIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         },
@@ -200,16 +204,19 @@
         },
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "FeatureIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -338,11 +345,13 @@
       "properties": {
         "Duration": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "Value": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         }
@@ -357,6 +366,8 @@
       "properties": {
         "Value": {
           "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648,
           "type": "integer"
         }
       },
@@ -369,6 +380,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -382,6 +394,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -398,6 +411,7 @@
         },
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         },
@@ -406,6 +420,7 @@
         },
         "ProtocolVersionMinor": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         }
@@ -422,6 +437,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -435,6 +451,7 @@
       "properties": {
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": [
             "integer",
@@ -443,6 +460,7 @@
         },
         "FeatureIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": [
             "integer",
@@ -451,6 +469,7 @@
         },
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         },
@@ -472,6 +491,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }

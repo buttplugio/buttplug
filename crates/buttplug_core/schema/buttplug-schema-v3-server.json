@@ -195,6 +195,7 @@
         },
         "StepCount": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         }
@@ -216,11 +217,13 @@
         },
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "DeviceMessageTimingGap": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
@@ -257,6 +260,7 @@
         },
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -278,11 +282,13 @@
         },
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "DeviceMessageTimingGap": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
@@ -305,6 +311,7 @@
       "properties": {
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
@@ -346,6 +353,7 @@
         "Id": {
           "description": "Message Id, used for matching message pairs in remote connection instances.",
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         }
@@ -378,6 +386,7 @@
         "Id": {
           "description": "Message Id, used for matching message pairs in remote connection instances.",
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         }
@@ -425,6 +434,8 @@
           "items": {
             "items": {
               "format": "int32",
+              "maximum": 2147483647,
+              "minimum": -2147483648,
               "type": "integer"
             },
             "maxItems": 2,
@@ -449,22 +460,27 @@
         "Data": {
           "items": {
             "format": "int32",
+            "maximum": 2147483647,
+            "minimum": -2147483648,
             "type": "integer"
           },
           "type": "array"
         },
         "DeviceIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
         "SensorIndex": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
@@ -485,11 +501,13 @@
       "properties": {
         "Id": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 1,
           "type": "integer"
         },
         "MaxPingTime": {
           "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0,
           "type": "integer"
         },
