@@ -37,7 +37,6 @@ thiserror = "2.0.20"
 displaydoc = "0.2.7"
 log = "0.4.34"
 getset = "0.1.7"
-jsonschema = { version = "0.56.0", default-features = false }
 cfg-if = "1.0.5"
 tokio = { version = "1.53.1", features = ["sync", "macros"] }
 async-stream = "0.3.6"

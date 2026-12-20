@@ -28,6 +28,5 @@ async-trait = "0.1.92"
 dashmap = "6.2.1"
 thiserror = "2.0.20"
 getset = "0.1.7"
-jsonschema = { version = "0.56.0", default-features = false }
 test-case = "3.3.1"
 serde_yaml = "0.9.34"
