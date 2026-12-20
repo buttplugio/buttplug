@@ -429,4 +429,601 @@ mod tests {
       enumflags2::BitFlags::from(InputCommandType::Read)
     );
   }
+
+  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  enum Expected {
+    Accept,
+    Reject,
+  }
+
+  struct DualPathCase {
+    name: &'static str,
+    fixture: Value,
+    expected: Expected,
+  }
+
+  impl DualPathCase {
+    fn accept(name: &'static str, fixture: Value) -> Self {
+      Self {
+        name,
+        fixture,
+        expected: Expected::Accept,
+      }
+    }
+
+    fn reject(name: &'static str, fixture: Value) -> Self {
+      Self {
+        name,
+        fixture,
+        expected: Expected::Reject,
+      }
+    }
+  }
+
+  fn assert_dual_path_cases(
+    validator: &jsonschema::Validator,
+    cases: &[DualPathCase],
+    loader: impl Fn(
+      &str,
+    ) -> Result<
+      crate::DeviceConfigurationManager,
+      buttplug_core::errors::ButtplugDeviceError,
+    >,
+  ) {
+    for case in cases {
+      let schema_errors: Vec<String> = validator
+        .iter_errors(&case.fixture)
+        .map(|e| format!("  {}: {}", e.instance_path(), e))
+        .collect();
+      let schema_ok = schema_errors.is_empty();
+
+      let json_str = serde_json::to_string(&case.fixture)
+        .unwrap_or_else(|e| panic!("[{}] failed to serialize fixture JSON: {e}", case.name));
+      let loader_res = loader(&json_str);
+      let loader_ok = loader_res.is_ok();
+
+      match case.expected {
+        Expected::Accept => {
+          assert!(
+            schema_ok,
+            "[{}] expected schema ACCEPT, but schema validation failed:\n{}",
+            case.name,
+            schema_errors.join("\n")
+          );
+          if let Err(err) = loader_res {
+            panic!(
+              "[{}] expected loader ACCEPT, but loader failed: {err}",
+              case.name
+            );
+          }
+        }
+        Expected::Reject => {
+          assert!(
+            !schema_ok,
+            "[{}] expected schema REJECT, but schema validation accepted fixture:\n{}",
+            case.name, case.fixture
+          );
+          assert!(
+            !loader_ok,
+            "[{}] expected loader REJECT, but loader accepted fixture:\n{}",
+            case.name, case.fixture
+          );
+        }
+      }
+    }
+  }
+
+  fn load_base_config(
+    json: &str,
+  ) -> Result<crate::DeviceConfigurationManager, buttplug_core::errors::ButtplugDeviceError> {
+    load_protocol_configs(&Some(json.to_owned()), &None, false).and_then(|mut b| b.finish())
+  }
+
+  fn load_user_config_with_base(
+    json: &str,
+  ) -> Result<crate::DeviceConfigurationManager, buttplug_core::errors::ButtplugDeviceError> {
+    load_protocol_configs(&None, &Some(json.to_owned()), false).and_then(|mut b| b.finish())
+  }
+
+  fn base_with_feature(feature: Value) -> Value {
+    json!({
+      "version": { "major": 5, "minor": 0 },
+      "protocols": {
+        "test-proto": {
+          "defaults": {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "Test Device",
+            "features": [feature]
+          }
+        }
+      }
+    })
+  }
+
+  fn base_with_comm(comm: Value) -> Value {
+    json!({
+      "version": { "major": 5, "minor": 0 },
+      "protocols": {
+        "test-proto": {
+          "communication": comm
+        }
+      }
+    })
+  }
+
+  #[test]
+  fn test_dcf_dual_path_field_handling() {
+    let validator = build_validator(&base_device_config_schema());
+    let cases = [
+      DualPathCase::accept(
+        "dcf_minimal_version_only",
+        json!({ "version": { "major": 5, "minor": 0 } }),
+      ),
+      DualPathCase::reject("dcf_missing_required_version", json!({ "protocols": {} })),
+      DualPathCase::reject(
+        "dcf_missing_required_device_name",
+        json!({
+          "version": { "major": 5, "minor": 0 },
+          "protocols": {
+            "test-proto": {
+              "defaults": {
+                "id": "11111111-1111-1111-1111-111111111111"
+              }
+            }
+          }
+        }),
+      ),
+      DualPathCase::reject(
+        "dcf_missing_required_feature_id",
+        base_with_feature(json!({ "index": 0 })),
+      ),
+      DualPathCase::reject(
+        "dcf_missing_required_output_value",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "output": { "vibrate": { "disabled": false } }
+        })),
+      ),
+      DualPathCase::reject(
+        "dcf_wrong_type_version_major_string",
+        json!({ "version": { "major": "5", "minor": 0 } }),
+      ),
+      DualPathCase::reject(
+        "dcf_wrong_type_feature_index_string",
+        base_with_feature(json!({
+          "index": "0",
+          "id": "22222222-2222-2222-2222-222222222222"
+        })),
+      ),
+      DualPathCase::reject(
+        "dcf_wrong_type_range_string",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "output": { "vibrate": { "value": "0..100" } }
+        })),
+      ),
+      DualPathCase::accept(
+        "dcf_unknown_top_level_and_nested_fields",
+        json!({
+          "version": { "major": 5, "minor": 0, "extra_ver": true },
+          "extra_top_level": { "future": 1 },
+          "protocols": {
+            "test-proto": {
+              "extra_protocol_field": "ignored",
+              "defaults": {
+                "id": "11111111-1111-1111-1111-111111111111",
+                "name": "Test Device",
+                "extra_device_field": 42,
+                "features": [
+                  {
+                    "index": 0,
+                    "id": "22222222-2222-2222-2222-222222222222",
+                    "extra_feature_field": ["a", "b"],
+                    "output": {
+                      "vibrate": {
+                        "value": [0, 100],
+                        "extra_output_prop": "future"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }),
+      ),
+    ];
+
+    assert_dual_path_cases(&validator, &cases, load_base_config);
+  }
+
+  #[test]
+  fn test_dcf_dual_path_custom_serde() {
+    let validator = build_validator(&base_device_config_schema());
+    let cases = [
+      DualPathCase::accept(
+        "input_command_lowercase_aliases",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "input": {
+            "battery": { "value": [[0, 100]], "command": ["read"] },
+            "button": { "value": [[0, 1]], "command": ["subscribe", "unsubscribe"] }
+          }
+        })),
+      ),
+      DualPathCase::reject(
+        "input_command_unknown_variant",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "input": {
+            "battery": { "value": [[0, 100]], "command": ["notify"] }
+          }
+        })),
+      ),
+      DualPathCase::accept(
+        "input_command_duplicate_bitflags",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "input": {
+            "battery": { "value": [[0, 100]], "command": ["Read", "Read"] }
+          }
+        })),
+      ),
+      DualPathCase::accept(
+        "endpoint_valid_lowercase_keys",
+        base_with_comm(json!([{
+          "btle": {
+            "names": ["TestBLE"],
+            "services": {
+              "00001800-0000-1000-8000-00805f9b34fb": {
+                "tx": "00001801-0000-1000-8000-00805f9b34fb",
+                "rx": "00001802-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }])),
+      ),
+      DualPathCase::reject(
+        "endpoint_malformed_key",
+        base_with_comm(json!([{
+          "btle": {
+            "names": ["TestBLE"],
+            "services": {
+              "00001800-0000-1000-8000-00805f9b34fb": {
+                "not_an_endpoint": "00001801-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }])),
+      ),
+      DualPathCase::reject(
+        "endpoint_uppercase_key",
+        base_with_comm(json!([{
+          "btle": {
+            "names": ["TestBLE"],
+            "services": {
+              "00001800-0000-1000-8000-00805f9b34fb": {
+                "Tx": "00001801-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }])),
+      ),
+      DualPathCase::accept(
+        "range_inclusive_valid",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "output": { "vibrate": { "value": [0, 100] } }
+        })),
+      ),
+      DualPathCase::accept(
+        "range_inclusive_negative_valid",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "output": { "rotate": { "value": [-127, 127] } }
+        })),
+      ),
+      DualPathCase::reject(
+        "range_inclusive_too_short",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "output": { "vibrate": { "value": [0] } }
+        })),
+      ),
+      DualPathCase::reject(
+        "range_inclusive_too_long",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "output": { "vibrate": { "value": [0, 1, 2] } }
+        })),
+      ),
+      DualPathCase::accept(
+        "small_vec_enum_map_valid_output_and_input_keys",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "output": { "vibrate": { "value": [0, 100] } },
+          "input": { "battery": { "value": [[0, 100]], "command": ["Read"] } }
+        })),
+      ),
+      DualPathCase::reject(
+        "small_vec_enum_map_unknown_output_key",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "output": { "not_an_output": { "value": [0, 100] } }
+        })),
+      ),
+      DualPathCase::reject(
+        "small_vec_enum_map_unknown_input_key",
+        base_with_feature(json!({
+          "index": 0,
+          "id": "22222222-2222-2222-2222-222222222222",
+          "input": { "not_an_input": { "value": [[0, 100]], "command": ["Read"] } }
+        })),
+      ),
+    ];
+
+    assert_dual_path_cases(&validator, &cases, load_base_config);
+  }
+
+  #[test]
+  fn test_dcf_dual_path_connectors() {
+    let validator = build_validator(&base_device_config_schema());
+    let cases = [
+      DualPathCase::accept(
+        "connector_valid_btle_serial_hid",
+        base_with_comm(json!([
+          {
+            "btle": {
+              "names": ["TestBLE"],
+              "services": {
+                "00001800-0000-1000-8000-00805f9b34fb": {
+                  "tx": "00001801-0000-1000-8000-00805f9b34fb"
+                }
+              }
+            }
+          },
+          {
+            "serial": {
+              "baud_rate": 115200,
+              "data_bits": 8,
+              "stop_bits": 1,
+              "parity": "N",
+              "port": "COM1"
+            }
+          },
+          {
+            "hid": {
+              "pairs": [{ "vendor_id": 4660, "product_id": 22136 }]
+            }
+          }
+        ])),
+      ),
+      DualPathCase::reject(
+        "connector_malformed_known_btle",
+        base_with_comm(json!([{ "btle": { "names": 123, "services": "bad" } }])),
+      ),
+      DualPathCase::reject(
+        "connector_malformed_known_serial",
+        base_with_comm(json!([{ "serial": { "baud_rate": "fast" } }])),
+      ),
+      DualPathCase::accept(
+        "connector_unknown_future_bus",
+        base_with_comm(json!([{ "future-bus": { "foo": 1 } }])),
+      ),
+      DualPathCase::reject("connector_empty_object", base_with_comm(json!([{}]))),
+      DualPathCase::reject(
+        "connector_multi_key_unknown_object",
+        base_with_comm(json!([{ "future-a": {}, "future-b": {} }])),
+      ),
+      DualPathCase::reject(
+        "connector_multi_key_known_plus_extra",
+        base_with_comm(json!([{ "websocket": { "name": "ws" }, "extra": 1 }])),
+      ),
+      DualPathCase::reject(
+        "connector_non_object_entry",
+        base_with_comm(json!(["btle"])),
+      ),
+    ];
+
+    assert_dual_path_cases(&validator, &cases, load_base_config);
+  }
+
+  #[test]
+  fn test_udcf_dual_path_boundary_matrix() {
+    let validator = build_validator(&user_device_config_schema());
+    let valid_user_config = json!({
+      "version": { "major": 5, "minor": 0 },
+      "user_configs": {
+        "protocols": {
+          "tcode-v03": {
+            "communication": [
+              { "websocket": { "name": "custom-tcode-ws" } }
+            ]
+          }
+        },
+        "devices": [
+          {
+            "identifier": {
+              "protocol": "aneros",
+              "identifier": null,
+              "address": "AA:BB:CC:DD:EE:01"
+            },
+            "config": {
+              "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+              "base_id": "f023f0f4-6629-469e-84c4-171ed4939f3d",
+              "features": [
+                {
+                  "id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+                  "base_id": "a980bc1a-5554-4293-a75f-6d17bf25ebee",
+                  "output": {
+                    "vibrate": {
+                      "value": [10, 100],
+                      "disabled": false
+                    }
+                  }
+                },
+                {
+                  "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+                  "base_id": "811d7d6e-6a75-4925-943a-a06042223e3a"
+                }
+              ],
+              "user_config": {
+                "display_name": "My Aneros",
+                "allow": true,
+                "deny": false,
+                "index": 0,
+                "message_gap_ms": 25
+              }
+            }
+          }
+        ],
+        "simulated_devices": [
+          {
+            "identifier": "simulated-1vibe"
+          },
+          {
+            "identifier": "simulated-2vibe",
+            "display_name": "Explicit Addr 2-Vibe",
+            "address": "simulated:11111111-1111-1111-1111-111111111111"
+          }
+        ]
+      }
+    });
+
+    let cases = [
+      DualPathCase::accept(
+        "udcf_valid_protocol_device_and_simulated",
+        valid_user_config.clone(),
+      ),
+      DualPathCase::accept(
+        "udcf_minimal_version_only",
+        json!({ "version": { "major": 5, "minor": 0 } }),
+      ),
+      DualPathCase::accept(
+        "udcf_unknown_top_level_and_nested_fields",
+        json!({
+          "version": { "major": 5, "minor": 0 },
+          "extra_top_level": "future",
+          "user_configs": {
+            "extra_user_configs": 123,
+            "simulated_devices": [
+              {
+                "identifier": "simulated-1vibe",
+                "extra_sim_field": true
+              }
+            ]
+          }
+        }),
+      ),
+      DualPathCase::reject(
+        "udcf_missing_required_version",
+        json!({ "user_configs": {} }),
+      ),
+      DualPathCase::reject(
+        "udcf_wrong_type_simulated_identifier",
+        json!({
+          "version": { "major": 5, "minor": 0 },
+          "user_configs": {
+            "simulated_devices": [{ "identifier": 12345 }]
+          }
+        }),
+      ),
+      DualPathCase::reject(
+        "udcf_wrong_type_user_device_index",
+        json!({
+          "version": { "major": 5, "minor": 0 },
+          "user_configs": {
+            "devices": [{
+              "identifier": { "protocol": "aneros", "address": "AA:BB:CC:DD:EE:01" },
+              "config": {
+                "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                "base_id": "f023f0f4-6629-469e-84c4-171ed4939f3d",
+                "features": [],
+                "user_config": { "index": "0" }
+              }
+            }]
+          }
+        }),
+      ),
+      DualPathCase::reject(
+        "udcf_unknown_user_feature_output_key",
+        json!({
+          "version": { "major": 5, "minor": 0 },
+          "user_configs": {
+            "devices": [{
+              "identifier": { "protocol": "aneros", "address": "AA:BB:CC:DD:EE:01" },
+              "config": {
+                "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                "base_id": "f023f0f4-6629-469e-84c4-171ed4939f3d",
+                "features": [{
+                  "id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+                  "base_id": "a980bc1a-5554-4293-a75f-6d17bf25ebee",
+                  "output": { "not_an_output": { "value": [0, 50] } }
+                }],
+                "user_config": { "index": 0 }
+              }
+            }]
+          }
+        }),
+      ),
+      DualPathCase::reject(
+        "udcf_negative_range_in_user_feature",
+        json!({
+          "version": { "major": 5, "minor": 0 },
+          "user_configs": {
+            "devices": [{
+              "identifier": { "protocol": "aneros", "address": "AA:BB:CC:DD:EE:01" },
+              "config": {
+                "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                "base_id": "f023f0f4-6629-469e-84c4-171ed4939f3d",
+                "features": [{
+                  "id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+                  "base_id": "a980bc1a-5554-4293-a75f-6d17bf25ebee",
+                  "output": { "vibrate": { "value": [-1, 50] } }
+                }],
+                "user_config": { "index": 0 }
+              }
+            }]
+          }
+        }),
+      ),
+    ];
+
+    assert_dual_path_cases(&validator, &cases, load_user_config_with_base);
+
+    // Verify the valid UDCF fixture actually applied its protocol override, device customization,
+    // and simulated devices (including auto-generated address when omitted).
+    let dcm = load_user_config_with_base(&valid_user_config.to_string()).unwrap();
+    assert!(
+      dcm
+        .user_communication_specifiers()
+        .contains_key("tcode-v03")
+    );
+    let dev = dcm
+      .device_definition(&UserDeviceIdentifier::new(
+        "AA:BB:CC:DD:EE:01",
+        "aneros",
+        &None,
+      ))
+      .expect("Customized aneros device should resolve");
+    assert_eq!(dev.display_name(), &Some("My Aneros".to_owned()));
+    let sim = dcm.simulated_devices();
+    assert_eq!(sim.len(), 2);
+    assert!(sim[0].address.starts_with("simulated:"));
+    assert_eq!(
+      sim[1].address,
+      "simulated:11111111-1111-1111-1111-111111111111"
+    );
+  }
 }
