@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 // representations of versions require using the version enum as a type bound. Therefore we do not
 // need explicit content checking for the message.
 #[derive(Debug, Clone, PartialEq, Eq, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct RequestServerInfoV4 {
   #[serde(rename = "Id")]
   id: u32,

@@ -18,6 +18,7 @@ use serde_repr::{Deserialize_repr, Serialize_repr};
 /// Error codes pertaining to error classes that can be represented in the
 /// Buttplug `Error` message.
 #[derive(Debug, Clone, PartialEq, Eq, Copy, Serialize_repr, Deserialize_repr)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema_repr))]
 #[repr(u8)]
 pub enum ErrorCode {
   ErrorUnknown = 0,
@@ -33,6 +34,7 @@ pub enum ErrorCode {
 // ID, so there's really not much to check here. Use the default trait impl for
 // ButtplugMessageValidator.
 #[derive(Debug, Clone, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ErrorV0 {
   /// Message Id, used for matching message pairs in remote connection instances.
   #[serde(rename = "Id")]

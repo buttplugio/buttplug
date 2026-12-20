@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 /// List of all devices currently connected to the server.
 #[derive(Default, Clone, Debug, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceListV4 {
   #[serde(rename = "Id")]
   id: u32,

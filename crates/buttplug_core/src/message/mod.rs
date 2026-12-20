@@ -36,6 +36,7 @@ use super::errors::ButtplugError;
 #[derive(
   Debug, Clone, Copy, Display, PartialEq, Eq, PartialOrd, Ord, Serialize_repr, Deserialize_repr,
 )]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema_repr))]
 #[repr(u32)]
 pub enum ButtplugMessageSpecVersion {
   Version0 = 0,
@@ -154,6 +155,7 @@ pub type ButtplugServerMessageCurrent = ButtplugServerMessageV4;
 macro_rules! simple_client_message {
   ($name:ident) => {
     #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
     pub struct $name {
       #[serde(rename = "Id")]
       id: u32,

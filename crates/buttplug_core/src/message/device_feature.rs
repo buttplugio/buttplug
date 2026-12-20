@@ -32,6 +32,7 @@ use serde::{Deserialize, Serialize};
 #[derive(
   Clone, Debug, Default, Getters, MutGetters, CopyGetters, Setters, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(rename_all = "PascalCase")]
 pub struct DeviceFeature {
   // Index of the feature on the device. This was originally implicit as the position in the feature
@@ -101,6 +102,7 @@ pub trait DeviceFeatureOutputLimits {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Getters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(rename_all = "PascalCase")]
 pub struct DeviceFeatureOutputValueProperties {
   #[getset(get = "pub")]
@@ -123,6 +125,7 @@ impl DeviceFeatureOutputLimits for DeviceFeatureOutputValueProperties {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Getters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(rename_all = "PascalCase")]
 pub struct DeviceFeatureOutputHwPositionWithDurationProperties {
   #[getset(get = "pub")]
@@ -152,9 +155,14 @@ impl DeviceFeatureOutputLimits for DeviceFeatureOutputHwPositionWithDurationProp
 // OutputType is auto-generated as the discriminant enum of DeviceFeatureOutput.
 // Adding or renaming a DeviceFeatureOutput variant automatically updates OutputType.
 #[derive(Clone, Debug, Serialize, Deserialize, EnumDiscriminants)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[strum_discriminants(name(OutputType))]
 #[strum_discriminants(vis(pub))]
 #[strum_discriminants(derive(Display, Hash, EnumIter, EnumString, Serialize, Deserialize))]
+#[cfg_attr(
+  feature = "schema-gen",
+  strum_discriminants(derive(schemars::JsonSchema))
+)]
 pub enum DeviceFeatureOutput {
   Vibrate(DeviceFeatureOutputValueProperties),
   Rotate(DeviceFeatureOutputValueProperties),
@@ -197,12 +205,17 @@ impl VariantKey for DeviceFeatureOutput {
 #[derive(
   Clone, Debug, Default, PartialEq, Eq, Getters, MutGetters, Setters, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(rename_all = "PascalCase")]
 pub struct DeviceFeatureInputProperties {
   #[getset(get = "pub", get_mut = "pub(super)")]
   value: Vec<RangeInclusive<i32>>,
   #[getset(get = "pub")]
   #[serde(with = "crate::util::serializers::bitflags_seq")]
+  #[cfg_attr(
+    feature = "schema-gen",
+    schemars(with = "std::collections::HashSet<InputCommandType>")
+  )]
   command: BitFlags<InputCommandType>,
 }
 
@@ -217,9 +230,14 @@ impl DeviceFeatureInputProperties {
 
 // InputType is auto-generated as the discriminant enum of DeviceFeatureInput.
 #[derive(Clone, Debug, Serialize, Deserialize, EnumDiscriminants)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[strum_discriminants(name(InputType))]
 #[strum_discriminants(vis(pub))]
 #[strum_discriminants(derive(Display, Hash, EnumIter, EnumString, Serialize, Deserialize))]
+#[cfg_attr(
+  feature = "schema-gen",
+  strum_discriminants(derive(schemars::JsonSchema))
+)]
 pub enum DeviceFeatureInput {
   Battery(DeviceFeatureInputProperties),
   Rssi(DeviceFeatureInputProperties),

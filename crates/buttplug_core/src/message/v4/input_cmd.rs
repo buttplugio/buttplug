@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 #[bitflags]
 #[repr(u8)]
 #[derive(Debug, Display, PartialEq, Eq, Clone, Serialize, Deserialize, Hash, Copy)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum InputCommandType {
   #[serde(alias = "read")]
   Read,
@@ -29,6 +30,7 @@ pub enum InputCommandType {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct InputCmdV4 {
   #[serde(rename = "Id")]
   id: u32,

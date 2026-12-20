@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 /// Use this instead of `std::ops::RangeInclusive` when directly iterating over the range is not required.
 /// It uses less memory and doesn't need special serialization.
 #[derive(Clone, Copy, Hash, Eq, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(transparent)]
 pub struct RangeInclusive<T: PartialOrd>([T; 2]);
 
