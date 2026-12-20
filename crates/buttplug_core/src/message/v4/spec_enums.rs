@@ -84,6 +84,7 @@ pub enum ButtplugDeviceMessageNameV4 {
 #[cfg(all(test, feature = "schema-gen"))]
 mod schema_tests {
   use super::*;
+  use crate::message::DeviceRemovedV0;
   use serde_json::Value;
 
   #[test]
@@ -109,6 +110,50 @@ mod schema_tests {
     assert_eq!(enum_vals.len(), 5);
     assert_eq!(enum_vals[0], 0);
     assert_eq!(enum_vals[4], 4);
+
+    // InputCommandType must include both PascalCase variants and lowercase serde aliases
+    let input_cmd_type = &defs["InputCommandType"];
+    assert_eq!(input_cmd_type["type"], "string");
+    let cmd_enum: Vec<&str> = input_cmd_type["enum"]
+      .as_array()
+      .expect("InputCommandType should have enum values")
+      .iter()
+      .map(|v| v.as_str().expect("enum value should be string"))
+      .collect();
+    assert_eq!(
+      cmd_enum,
+      vec![
+        "Read",
+        "Subscribe",
+        "Unsubscribe",
+        "read",
+        "subscribe",
+        "unsubscribe"
+      ]
+    );
+
+    // All v4 client messages enforce is_not_system_id -> Id minimum: 1
+    for msg_name in [
+      "StartScanningV0",
+      "StopScanningV0",
+      "RequestDeviceListV0",
+      "PingV0",
+      "DisconnectV4",
+      "RequestServerInfoV4",
+      "OutputCmdV4",
+      "InputCmdV4",
+      "StopCmdV4",
+    ] {
+      let id_prop = &defs[msg_name]["properties"]["Id"];
+      assert_eq!(
+        id_prop["minimum"], 1,
+        "{msg_name}.Id should have minimum: 1"
+      );
+      assert!(
+        id_prop.get("maximum").is_none(),
+        "{msg_name}.Id should not have maximum"
+      );
+    }
   }
 
   #[test]
@@ -156,11 +201,51 @@ mod schema_tests {
     assert!(input_props.contains_key("Rssi"));
     assert!(input_props.contains_key("Button"));
 
-    // bitflags_seq on DeviceFeatureInputProperties.Command -> array with uniqueItems
+    // bitflags_seq on DeviceFeatureInputProperties.Command -> array without uniqueItems
     let input_feat_props = &defs["DeviceFeatureInputProperties"]["properties"];
     let cmd_schema = &input_feat_props["Command"];
     assert_eq!(cmd_schema["type"], "array");
-    assert_eq!(cmd_schema["uniqueItems"], true);
+    assert!(
+      cmd_schema.get("uniqueItems").is_none(),
+      "DeviceFeatureInputProperties.Command should not require uniqueItems"
+    );
+
+    // Server messages that enforce is_not_system_id -> Id minimum: 1
+    for msg_name in ["OkV0", "ServerInfoV4"] {
+      let id_prop = &defs[msg_name]["properties"]["Id"];
+      assert_eq!(
+        id_prop["minimum"], 1,
+        "{msg_name}.Id should have minimum: 1"
+      );
+      assert!(
+        id_prop.get("maximum").is_none(),
+        "{msg_name}.Id should not have maximum"
+      );
+    }
+
+    // System messages that enforce is_system_id -> Id minimum: 0, maximum: 0
+    let scanning_finished_id = &defs["ScanningFinishedV0"]["properties"]["Id"];
+    assert_eq!(scanning_finished_id["minimum"], 0);
+    assert_eq!(scanning_finished_id["maximum"], 0);
+
+    let device_removed_schema = serde_json::to_value(schemars::schema_for!(DeviceRemovedV0))
+      .expect("Schema should serialize");
+    let device_removed_id = &device_removed_schema["properties"]["Id"];
+    assert_eq!(device_removed_id["minimum"], 0);
+    assert_eq!(device_removed_id["maximum"], 0);
+
+    // Messages that accept both system (0) and non-system (>= 1) Ids -> minimum: 0, no maximum
+    for msg_name in ["ErrorV0", "DeviceListV4", "InputReadingV4"] {
+      let id_prop = &defs[msg_name]["properties"]["Id"];
+      assert_eq!(
+        id_prop["minimum"], 0,
+        "{msg_name}.Id should have minimum: 0"
+      );
+      assert!(
+        id_prop.get("maximum").is_none(),
+        "{msg_name}.Id should not have maximum"
+      );
+    }
 
     // RangeInclusive<i32> on DeviceFeatureOutputValueProperties.Value -> $ref to 2-element array
     let value_prop = &defs["DeviceFeatureOutputValueProperties"]["properties"]["Value"];

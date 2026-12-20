@@ -130,6 +130,7 @@ impl OutputCommand {
 #[getset(get_copy = "pub")]
 pub struct OutputCmdV4 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,

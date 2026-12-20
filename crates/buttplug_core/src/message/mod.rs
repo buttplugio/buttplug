@@ -158,6 +158,7 @@ macro_rules! simple_client_message {
     #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
     pub struct $name {
       #[serde(rename = "Id")]
+      #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
       id: u32,
     }
 

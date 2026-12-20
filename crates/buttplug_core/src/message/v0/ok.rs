@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 pub struct OkV0 {
   /// Message Id, used for matching message pairs in remote connection instances.
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
 }
 

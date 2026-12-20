@@ -212,10 +212,7 @@ pub struct DeviceFeatureInputProperties {
   value: Vec<RangeInclusive<i32>>,
   #[getset(get = "pub")]
   #[serde(with = "crate::util::serializers::bitflags_seq")]
-  #[cfg_attr(
-    feature = "schema-gen",
-    schemars(with = "std::collections::HashSet<InputCommandType>")
-  )]
+  #[cfg_attr(feature = "schema-gen", schemars(with = "Vec<InputCommandType>"))]
   command: BitFlags<InputCommandType>,
 }
 
