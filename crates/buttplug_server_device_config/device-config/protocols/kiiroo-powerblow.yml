@@ -10,6 +10,17 @@ defaults:
         - 0
         - 255
     index: 0
+  - id: 153a4b56-13ad-4a71-b912-9d3da86aefd7
+    description: Suction (timed event)
+    output:
+      hw_position_with_duration:
+        value:
+        - 0
+        - 255
+        duration:
+        - 0
+        - 12750
+    index: 1
   - description: Battery Level
     id: 34b9c8a4-4567-4411-b638-b4d63e264b1e
     input:
@@ -19,7 +30,7 @@ defaults:
           - 100
         command:
         - Read
-    index: 1
+    index: 2
   id: d3c620bc-229f-4acb-95c5-d102a7b11e85
 communication:
 - btle:

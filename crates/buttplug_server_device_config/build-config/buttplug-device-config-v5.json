@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 58
+    "minor": 59
   },
   "protocols": {
     "activejoy": {
@@ -11239,9 +11239,26 @@
             }
           },
           {
+            "description": "Suction (timed event)",
+            "id": "153a4b56-13ad-4a71-b912-9d3da86aefd7",
+            "index": 1,
+            "output": {
+              "hw_position_with_duration": {
+                "duration": [
+                  0,
+                  12750
+                ],
+                "value": [
+                  0,
+                  255
+                ]
+              }
+            }
+          },
+          {
             "description": "Battery Level",
             "id": "34b9c8a4-4567-4411-b638-b4d63e264b1e",
-            "index": 1,
+            "index": 2,
             "input": {
               "battery": {
                 "command": [

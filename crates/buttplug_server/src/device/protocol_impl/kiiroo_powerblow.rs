@@ -82,6 +82,33 @@ impl ProtocolHandler for KiirooPowerBlow {
     }
   }
 
+  // One-off timed suction event, exposed as a Position w/ Duration output:
+  // position maps directly to the intensity byte, duration to the time byte
+  // (round(ms / 50), clamped 1..=255, as the official app encodes it). This
+  // gives clients the one-off pressure-event primitive discussed in #578 that
+  // a constant Constrict level cannot express. Approach credited to an
+  // anonymous developer whose earlier (unsupported) implementation used the
+  // same position-plus-duration mapping.
+  fn handle_hw_position_with_duration_cmd(
+    &self,
+    _feature_index: u32,
+    _feature_id: Uuid,
+    position: u32,
+    duration: u32,
+  ) -> Result<Vec<HardwareCommand>, ButtplugDeviceError> {
+    let position = position.min(255) as u8;
+    let time = ((duration + 25) / 50).clamp(1, 255) as u8;
+    Ok(vec![
+      HardwareWriteCmd::new(
+        &[KIIROO_POWERBLOW_PROTOCOL_UUID],
+        Endpoint::Tx,
+        vec![position, time],
+        true,
+      )
+      .into(),
+    ])
+  }
+
   // Standard Battery Service 0x180F / 0x2A19, also read by the official app.
   fn handle_battery_level_cmd(
     &self,

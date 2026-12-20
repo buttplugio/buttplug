@@ -34,3 +34,23 @@ device_commands:
             endpoint: txmode
             data: [0xff, 0xff]
             write_with_response: true
+  # Timed suction event: position 0.5 = intensity 0x80, 2000 ms = 40 time units.
+  # Gated to spec v4: v3 clients scale positions with a different rounding,
+  # so the expected intensity byte differs there.
+  - !VersionGated
+      min_spec_version: 4
+      commands:
+        - !Messages
+            device_index: 0
+            messages:
+              - !Linear
+                - Index: 1
+                  Position: 0.5
+                  Duration: 2000
+        - !Commands
+            device_index: 0
+            commands:
+              - !Write
+                  endpoint: tx
+                  data: [0x80, 0x28]
+                  write_with_response: true
