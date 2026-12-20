@@ -20,6 +20,7 @@ fn return_version0() -> ButtplugMessageSpecVersion {
 // representations of versions require using the version enum as a type bound. Therefore we do not
 // need explicit content checking for the message.
 #[derive(Debug, Clone, PartialEq, Eq, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct RequestServerInfoV1 {
   #[serde(rename = "Id")]
   id: u32,

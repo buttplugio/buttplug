@@ -23,6 +23,10 @@ crate-type = ["cdylib", "rlib"]
 default=["tokio-runtime"]
 tokio-runtime=["buttplug_core/tokio-runtime"]
 wasm=["buttplug_core/wasm", "uuid/js", "instant/wasm-bindgen"]
+schema-gen=["dep:schemars", "buttplug_core/schema-gen"]
+
+[dev-dependencies]
+jsonschema = "0.66.0"
 
 [dependencies]
 buttplug_core = { version = "11.0.2", path = "../buttplug_core", default-features = false  }
@@ -57,6 +61,7 @@ byteorder = "1.5.0"
 # dependencies update
 rand = { version = "0.10" }
 derive_more = { version = "2.1.1", features = ["from"] }
+schemars = { version = "1.2.3", optional = true }
 
 [target.wasm32-unknown-unknown.dependencies]
 getrandom = { version = "0.4.3", features = ["wasm_js"]}

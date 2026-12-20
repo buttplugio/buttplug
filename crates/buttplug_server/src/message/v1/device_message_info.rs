@@ -13,6 +13,7 @@ use crate::message::{ButtplugDeviceMessageNameV0, v0::DeviceMessageInfoV0};
 use super::{ClientDeviceMessageAttributesV1, DeviceAddedV1};
 
 #[derive(Clone, Debug, PartialEq, Eq, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceMessageInfoV1 {
   #[serde(rename = "DeviceIndex")]
   #[getset(get_copy = "pub")]

@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::spec_enums::ButtplugDeviceMessageNameV0;
 
 #[derive(Default, Clone, Debug, PartialEq, Eq, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceAddedV0 {
   #[serde(rename = "Id")]
   pub(in crate::message) id: u32,

@@ -13,6 +13,7 @@ use getset::{CopyGetters, Getters};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub")]
 pub struct VibrateSubcommandV1 {
   #[serde(rename = "Index")]
@@ -28,6 +29,7 @@ impl VibrateSubcommandV1 {
 }
 
 #[derive(Debug, Default, PartialEq, Clone, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct VibrateCmdV1 {
   #[serde(rename = "Id")]
   id: u32,

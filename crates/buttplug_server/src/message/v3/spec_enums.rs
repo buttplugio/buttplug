@@ -40,6 +40,7 @@ use super::{
 
 /// Represents all client-to-server messages in v3 of the Buttplug Spec
 #[derive(Debug, Clone, PartialEq, derive_more::From, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugClientMessageV3 {
   // Handshake messages
   RequestServerInfo(RequestServerInfoV1),
@@ -121,6 +122,7 @@ impl TryFrom<ButtplugClientMessageV2> for ButtplugClientMessageV3 {
 
 /// Represents all server-to-client messages in v3 of the Buttplug Spec
 #[derive(Debug, Clone, derive_more::From, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugServerMessageV3 {
   // Status messages
   Ok(OkV0),
@@ -201,6 +203,7 @@ impl TryFrom<ButtplugServerMessageV4> for ButtplugServerMessageV3 {
 }
 
 #[derive(Copy, Debug, Clone, PartialEq, Eq, Hash, Display, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugDeviceMessageNameV3 {
   LinearCmd,
   RotateCmd,

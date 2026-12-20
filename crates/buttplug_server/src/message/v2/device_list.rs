@@ -14,6 +14,7 @@ use getset::Getters;
 use serde::{Deserialize, Serialize};
 
 #[derive(Default, Clone, Debug, PartialEq, Eq, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceListV2 {
   #[serde(rename = "Id")]
   pub(in crate::message) id: u32,

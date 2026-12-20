@@ -13,6 +13,7 @@ use getset::CopyGetters;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, PartialEq, Eq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct VorzeA10CycloneCmdV0 {
   #[serde(rename = "Id")]
   id: u32,

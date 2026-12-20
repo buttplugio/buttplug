@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// Move device to a certain position in a certain amount of time
 #[derive(Debug, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub")]
 pub struct VectorSubcommandV1 {
   #[serde(rename = "Index")]
@@ -35,6 +36,7 @@ impl VectorSubcommandV1 {
 }
 
 #[derive(Debug, PartialEq, Clone, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct LinearCmdV1 {
   #[serde(rename = "Id")]
   id: u32,

@@ -13,6 +13,7 @@ use getset::Getters;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Eq, Clone, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct SensorUnsubscribeCmdV3 {
   #[serde(rename = "Id")]
   id: u32,

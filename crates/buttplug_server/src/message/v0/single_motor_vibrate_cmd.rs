@@ -13,6 +13,7 @@ use getset::CopyGetters;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct SingleMotorVibrateCmdV0 {
   #[serde(rename = "Id")]
   id: u32,

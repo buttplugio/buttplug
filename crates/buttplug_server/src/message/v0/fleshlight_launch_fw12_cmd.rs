@@ -15,6 +15,7 @@ use getset::CopyGetters;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Eq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct FleshlightLaunchFW12CmdV0 {
   #[serde(rename = "Id")]
   id: u32,

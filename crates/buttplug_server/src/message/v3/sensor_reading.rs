@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 // This message can have an Id of 0, as it can be emitted as part of a
 // subscription and won't have a matching task Id in that case.
 #[derive(Debug, Clone, Getters, CopyGetters, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct SensorReadingV3 {
   #[serde(rename = "Id")]
   id: u32,

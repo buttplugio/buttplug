@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// Battery level response
 #[derive(Debug, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct BatteryLevelReadingV2 {
   #[serde(rename = "Id")]
   id: u32,

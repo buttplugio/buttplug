@@ -18,6 +18,7 @@ use getset::{CopyGetters, Getters, Setters};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Getters, Setters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ClientDeviceMessageAttributesV2 {
   // Generic commands
   #[getset(get = "pub")]
@@ -87,6 +88,7 @@ impl From<ClientDeviceMessageAttributesV2> for ClientDeviceMessageAttributesV1 {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Getters, CopyGetters, Setters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct GenericDeviceMessageAttributesV2 {
   #[getset(get_copy = "pub")]
   #[serde(rename = "FeatureCount")]

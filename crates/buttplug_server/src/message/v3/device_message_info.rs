@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// Substructure of device messages, used for attribute information (name, messages supported, etc...)
 #[derive(Clone, Debug, MutGetters, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceMessageInfoV3 {
   #[serde(rename = "DeviceIndex")]
   #[getset(get_copy = "pub")]

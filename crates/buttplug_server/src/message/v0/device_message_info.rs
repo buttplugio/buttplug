@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::spec_enums::ButtplugDeviceMessageNameV0;
 
 #[derive(Clone, Debug, PartialEq, Eq, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceMessageInfoV0 {
   #[serde(rename = "DeviceIndex")]
   #[getset(get_copy = "pub")]

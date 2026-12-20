@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// Generic command for setting a level (single magnitude value) of a device feature.
 #[derive(Debug, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub")]
 pub struct ScalarSubcommandV3 {
   #[serde(rename = "Index")]
@@ -35,6 +36,7 @@ impl ScalarSubcommandV3 {
 }
 
 #[derive(Debug, Default, PartialEq, Clone, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ScalarCmdV3 {
   #[serde(rename = "Id")]
   id: u32,

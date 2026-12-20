@@ -17,6 +17,7 @@ use super::DeviceMessageInfoV3;
 
 /// List of all devices currently connected to the server.
 #[derive(Default, Clone, Debug, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceListV3 {
   #[serde(rename = "Id")]
   id: u32,

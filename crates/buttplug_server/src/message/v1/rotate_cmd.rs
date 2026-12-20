@@ -13,6 +13,7 @@ pub use getset::{CopyGetters, Getters};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub")]
 pub struct RotationSubcommandV1 {
   #[serde(rename = "Index")]
@@ -34,6 +35,7 @@ impl RotationSubcommandV1 {
 }
 
 #[derive(Debug, PartialEq, Clone, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct RotateCmdV1 {
   #[serde(rename = "Id")]
   id: u32,

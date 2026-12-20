@@ -29,6 +29,7 @@ use super::{ClientDeviceMessageAttributesV3, DeviceMessageInfoV3};
 
 /// Notification that a device has been found and connected to the server.
 #[derive(Clone, Debug, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceAddedV3 {
   #[serde(rename = "Id")]
   id: u32,
