@@ -27,13 +27,23 @@ pub struct KiirooPowerShot {
   last_cmds: [AtomicU8; 2],
 }
 
+// The motors do not start below roughly 40% (observed by KiirooLabs'
+// Tri_Player, which maps the same way), so 1-100 maps onto wire values
+// 40-100 and 0 stays off. Not yet confirmed on hardware here.
+fn wire_level(speed: u32) -> u8 {
+  match speed {
+    0 => 0,
+    s => (40 + ((s.min(100) - 1) * 60 + 49) / 99) as u8,
+  }
+}
+
 impl KiirooPowerShot {
   fn form_hardware_command(
     &self,
     index: u32,
     speed: u32,
   ) -> Result<Vec<HardwareCommand>, ButtplugDeviceError> {
-    self.last_cmds[index as usize].store(speed as u8, Ordering::Relaxed);
+    self.last_cmds[index as usize].store(wire_level(speed), Ordering::Relaxed);
     Ok(vec![
       HardwareWriteCmd::new(
         &[KIIROO_POWERSHUOT_PROTOCOL_UUID],
