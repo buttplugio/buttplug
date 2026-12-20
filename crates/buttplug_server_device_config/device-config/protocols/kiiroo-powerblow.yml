@@ -1,0 +1,33 @@
+---
+defaults:
+  name: Kiiroo PowerBlow
+  features:
+  - id: 994ebcd3-fb8d-43cd-b4b9-56656298b950
+    description: Suction
+    output:
+      constrict:
+        value:
+        - 0
+        - 255
+    index: 0
+  - description: Battery Level
+    id: 34b9c8a4-4567-4411-b638-b4d63e264b1e
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
+  id: d3c620bc-229f-4acb-95c5-d102a7b11e85
+communication:
+- btle:
+    names:
+    - PowerBlow R1
+    - Xontrol C2
+    services:
+      00001400-0000-1000-8000-00805f9b34fb:
+        tx: '00001401-0000-1000-8000-00805f9b34fb'
+        txmode: '00001402-0000-1000-8000-00805f9b34fb'
+        rxblebattery: 00002a19-0000-1000-8000-00805f9b34fb

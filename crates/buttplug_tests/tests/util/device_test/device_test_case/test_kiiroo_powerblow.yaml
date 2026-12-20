@@ -1,0 +1,36 @@
+devices:
+  - identifier:
+      name: "PowerBlow R1"
+    expected_name: "Kiiroo PowerBlow"
+device_commands:
+  # Suction at 50%: constrict 0.5 on [0, 255] = 0x80, 0xff = 12.75s hold.
+  - !Messages
+      device_index: 0
+      messages:
+        - !Scalar
+          - Index: 0
+            Scalar: 0.5
+            ActuatorType: Constrict
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0x80, 0xff]
+            write_with_response: true
+  # Stop: constrict 0 releases (suction off, then solenoid pulse).
+  - !Messages
+      device_index: 0
+      messages:
+        - !Stop
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0x00, 0xff]
+            write_with_response: true
+        - !Write
+            endpoint: txmode
+            data: [0xff, 0xff]
+            write_with_response: true
