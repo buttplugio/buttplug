@@ -18,6 +18,7 @@ use super::spec_enums::ButtplugDeviceMessageNameV0;
 #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceAddedV0 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0, max = 0)))]
   pub(in crate::message) id: u32,
   #[serde(rename = "DeviceIndex")]
   #[getset(get_copy = "pub")]

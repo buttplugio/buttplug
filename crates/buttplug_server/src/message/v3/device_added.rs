@@ -32,6 +32,7 @@ use super::{ClientDeviceMessageAttributesV3, DeviceMessageInfoV3};
 #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceAddedV3 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0, max = 0)))]
   id: u32,
   // DeviceAdded is not considered a device message because it only notifies of existence and is not
   // a command (and goes from server to client), therefore we have to define the getter ourselves.

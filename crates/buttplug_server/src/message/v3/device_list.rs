@@ -20,6 +20,7 @@ use super::DeviceMessageInfoV3;
 #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceListV3 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "Devices")]
   #[getset(get = "pub")]

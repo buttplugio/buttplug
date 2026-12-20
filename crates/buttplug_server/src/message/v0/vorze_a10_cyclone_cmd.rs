@@ -16,11 +16,13 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct VorzeA10CycloneCmdV0 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,
   #[serde(rename = "Speed")]
   #[getset(get_copy = "pub")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0, max = 99)))]
   speed: u32,
   #[serde(rename = "Clockwise")]
   #[getset(get_copy = "pub")]

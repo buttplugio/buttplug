@@ -17,11 +17,13 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct BatteryLevelReadingV2 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,
   #[serde(rename = "BatteryLevel")]
   #[getset(get_copy = "pub")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0.0, max = 1.0)))]
   battery_level: f64,
 }
 

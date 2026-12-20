@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceListV2 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   pub(in crate::message) id: u32,
   #[serde(rename = "Devices")]
   #[getset(get = "pub")]

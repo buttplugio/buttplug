@@ -377,6 +377,9 @@ mod test {
         r#"[{"OutputCmd":{"Id":6,"DeviceIndex":0,"FeatureIndex":0,"Command":{"Vibrate":{"Value":50}}}}]"#,
         r#"[{"OutputCmd":{"Id":7,"DeviceIndex":0,"FeatureIndex":0,"Command":{"HwPositionWithDuration":{"Value":100,"Duration":500}}}}]"#,
         r#"[{"InputCmd":{"Id":8,"DeviceIndex":0,"FeatureIndex":1,"Type":"Battery","Command":"Read"}}]"#,
+        r#"[{"InputCmd":{"Id":8,"DeviceIndex":0,"FeatureIndex":1,"Type":"Battery","Command":"read"}}]"#,
+        r#"[{"InputCmd":{"Id":8,"DeviceIndex":0,"FeatureIndex":1,"Type":"Battery","Command":"subscribe"}}]"#,
+        r#"[{"InputCmd":{"Id":8,"DeviceIndex":0,"FeatureIndex":1,"Type":"Battery","Command":"unsubscribe"}}]"#,
         r#"[{"StopCmd":{"Id":9,"DeviceIndex":0,"FeatureIndex":0,"Inputs":true,"Outputs":true}}]"#,
         r#"[{"Disconnect":{"Id":10}}]"#,
       ],
@@ -390,6 +393,8 @@ mod test {
         r#"[{"Error":{"Id":1,"ErrorMessage":"Invalid command","ErrorCode":3}}]"#,
         r#"[{"ScanningFinished":{"Id":0}}]"#,
         r#"[{"InputReading":{"Id":8,"DeviceIndex":0,"FeatureIndex":1,"Reading":{"Battery":{"Value":85}}}}]"#,
+        r#"[{"DeviceList":{"Id":0,"Devices":{"0":{"DeviceIndex":0,"DeviceName":"Test","DeviceMessageTimingGap":0,"DeviceFeatures":{"0":{"FeatureIndex":0,"FeatureDescription":"Battery","Input":{"Battery":{"Value":[[0,100]],"Command":["read"]}}}}}}}}]"#,
+        r#"[{"DeviceList":{"Id":1,"Devices":{"0":{"DeviceIndex":0,"DeviceName":"Test","DeviceMessageTimingGap":0,"DeviceFeatures":{"0":{"FeatureIndex":0,"FeatureDescription":"Battery","Input":{"Battery":{"Value":[[0,100]],"Command":["Read","Read"]}}}}}}}}]"#,
       ],
     );
 
@@ -440,5 +445,163 @@ mod test {
         "Schema {name} should reject empty message array"
       );
     }
+  }
+
+  #[test]
+  fn test_schema_validator_constraints() {
+    let validators = build_validators();
+
+    // StartScanning with Id: 0 is rejected across v0-v4 client schemas
+    for schema_name in [
+      "buttplug-schema-v0-client.json",
+      "buttplug-schema-v1-client.json",
+      "buttplug-schema-v2-client.json",
+      "buttplug-schema-v3-client.json",
+      "buttplug-schema-v4-client.json",
+    ] {
+      assert_invalid(
+        &validators,
+        schema_name,
+        &[r#"[{"StartScanning":{"Id":0}}]"#],
+      );
+    }
+
+    // System messages (ScanningFinished, DeviceRemoved) with Id: 1 are rejected across v0-v4 server schemas
+    for schema_name in [
+      "buttplug-schema-v0-server.json",
+      "buttplug-schema-v1-server.json",
+      "buttplug-schema-v2-server.json",
+      "buttplug-schema-v3-server.json",
+      "buttplug-schema-v4-server.json",
+    ] {
+      assert_invalid(
+        &validators,
+        schema_name,
+        &[
+          r#"[{"ScanningFinished":{"Id":1}}]"#,
+          r#"[{"DeviceRemoved":{"Id":1,"DeviceIndex":0}}]"#,
+          r#"[{"Ok":{"Id":0}}]"#,
+        ],
+      );
+    }
+
+    // DeviceAdded with Id: 1 is rejected across v0-v3 server schemas
+    assert_invalid(
+      &validators,
+      "buttplug-schema-v0-server.json",
+      &[
+        r#"[{"DeviceAdded":{"Id":1,"DeviceIndex":0,"DeviceName":"Test","DeviceMessages":["StopDeviceCmd"]}}]"#,
+      ],
+    );
+    for schema_name in [
+      "buttplug-schema-v1-server.json",
+      "buttplug-schema-v2-server.json",
+    ] {
+      assert_invalid(
+        &validators,
+        schema_name,
+        &[
+          r#"[{"DeviceAdded":{"Id":1,"DeviceIndex":0,"DeviceName":"Test","DeviceMessages":{"StopDeviceCmd":{}}}}]"#,
+        ],
+      );
+    }
+    assert_invalid(
+      &validators,
+      "buttplug-schema-v3-server.json",
+      &[
+        r#"[{"DeviceAdded":{"Id":1,"DeviceIndex":0,"DeviceName":"Test","DeviceMessageTimingGap":0,"DeviceMessages":{"StopDeviceCmd":{}}}}]"#,
+      ],
+    );
+
+    // Legacy v0/v1 commands: SingleMotorVibrateCmd, FleshlightLaunchFW12Cmd, VorzeA10CycloneCmd
+    for schema_name in [
+      "buttplug-schema-v0-client.json",
+      "buttplug-schema-v1-client.json",
+    ] {
+      assert_invalid(
+        &validators,
+        schema_name,
+        &[
+          r#"[{"SingleMotorVibrateCmd":{"Id":1,"DeviceIndex":0,"Speed":1.5}}]"#,
+          r#"[{"SingleMotorVibrateCmd":{"Id":1,"DeviceIndex":0,"Speed":-0.1}}]"#,
+          r#"[{"FleshlightLaunchFW12Cmd":{"Id":1,"DeviceIndex":0,"Position":100,"Speed":50}}]"#,
+          r#"[{"FleshlightLaunchFW12Cmd":{"Id":1,"DeviceIndex":0,"Position":50,"Speed":100}}]"#,
+          r#"[{"VorzeA10CycloneCmd":{"Id":1,"DeviceIndex":0,"Speed":100,"Clockwise":true}}]"#,
+        ],
+      );
+      assert_valid(
+        &validators,
+        schema_name,
+        &[
+          r#"[{"SingleMotorVibrateCmd":{"Id":1,"DeviceIndex":0,"Speed":0.0}}]"#,
+          r#"[{"SingleMotorVibrateCmd":{"Id":1,"DeviceIndex":0,"Speed":1.0}}]"#,
+          r#"[{"FleshlightLaunchFW12Cmd":{"Id":1,"DeviceIndex":0,"Position":0,"Speed":0}}]"#,
+          r#"[{"FleshlightLaunchFW12Cmd":{"Id":1,"DeviceIndex":0,"Position":99,"Speed":99}}]"#,
+          r#"[{"VorzeA10CycloneCmd":{"Id":1,"DeviceIndex":0,"Speed":99,"Clockwise":false}}]"#,
+        ],
+      );
+    }
+
+    // v1-v3 VibrateCmd, RotateCmd, LinearCmd bounds and non-empty subcommand arrays
+    for schema_name in [
+      "buttplug-schema-v1-client.json",
+      "buttplug-schema-v2-client.json",
+      "buttplug-schema-v3-client.json",
+    ] {
+      assert_invalid(
+        &validators,
+        schema_name,
+        &[
+          r#"[{"VibrateCmd":{"Id":1,"DeviceIndex":0,"Speeds":[{"Index":0,"Speed":-0.1}]}}]"#,
+          r#"[{"VibrateCmd":{"Id":1,"DeviceIndex":0,"Speeds":[{"Index":0,"Speed":1.1}]}}]"#,
+          r#"[{"VibrateCmd":{"Id":1,"DeviceIndex":0,"Speeds":[]}}]"#,
+          r#"[{"RotateCmd":{"Id":1,"DeviceIndex":0,"Rotations":[{"Index":0,"Speed":-0.1,"Clockwise":true}]}}]"#,
+          r#"[{"RotateCmd":{"Id":1,"DeviceIndex":0,"Rotations":[{"Index":0,"Speed":1.1,"Clockwise":true}]}}]"#,
+          r#"[{"RotateCmd":{"Id":1,"DeviceIndex":0,"Rotations":[]}}]"#,
+          r#"[{"LinearCmd":{"Id":1,"DeviceIndex":0,"Vectors":[{"Index":0,"Duration":100,"Position":-0.1}]}}]"#,
+          r#"[{"LinearCmd":{"Id":1,"DeviceIndex":0,"Vectors":[{"Index":0,"Duration":100,"Position":1.5}]}}]"#,
+          r#"[{"LinearCmd":{"Id":1,"DeviceIndex":0,"Vectors":[]}}]"#,
+        ],
+      );
+      assert_valid(
+        &validators,
+        schema_name,
+        &[
+          r#"[{"VibrateCmd":{"Id":1,"DeviceIndex":0,"Speeds":[{"Index":0,"Speed":0.0},{"Index":1,"Speed":1.0}]}}]"#,
+          r#"[{"RotateCmd":{"Id":1,"DeviceIndex":0,"Rotations":[{"Index":0,"Speed":0.0,"Clockwise":true},{"Index":1,"Speed":1.0,"Clockwise":false}]}}]"#,
+          r#"[{"LinearCmd":{"Id":1,"DeviceIndex":0,"Vectors":[{"Index":0,"Duration":0,"Position":0.0},{"Index":1,"Duration":100,"Position":1.0}]}}]"#,
+        ],
+      );
+    }
+
+    // v3 ScalarCmd bounds and non-empty subcommand array
+    assert_invalid(
+      &validators,
+      "buttplug-schema-v3-client.json",
+      &[
+        r#"[{"ScalarCmd":{"Id":1,"DeviceIndex":0,"Scalars":[{"Index":0,"Scalar":-0.1,"ActuatorType":"Vibrate"}]}}]"#,
+        r#"[{"ScalarCmd":{"Id":1,"DeviceIndex":0,"Scalars":[{"Index":0,"Scalar":1.1,"ActuatorType":"Vibrate"}]}}]"#,
+        r#"[{"ScalarCmd":{"Id":1,"DeviceIndex":0,"Scalars":[]}}]"#,
+      ],
+    );
+
+    // v2 BatteryLevelReading bounds and Id
+    assert_invalid(
+      &validators,
+      "buttplug-schema-v2-server.json",
+      &[
+        r#"[{"BatteryLevelReading":{"Id":1,"DeviceIndex":0,"BatteryLevel":1.1}}]"#,
+        r#"[{"BatteryLevelReading":{"Id":1,"DeviceIndex":0,"BatteryLevel":-0.1}}]"#,
+        r#"[{"BatteryLevelReading":{"Id":0,"DeviceIndex":0,"BatteryLevel":0.5}}]"#,
+      ],
+    );
+    assert_valid(
+      &validators,
+      "buttplug-schema-v2-server.json",
+      &[
+        r#"[{"BatteryLevelReading":{"Id":1,"DeviceIndex":0,"BatteryLevel":0.0}}]"#,
+        r#"[{"BatteryLevelReading":{"Id":1,"DeviceIndex":0,"BatteryLevel":1.0}}]"#,
+      ],
+    );
   }
 }

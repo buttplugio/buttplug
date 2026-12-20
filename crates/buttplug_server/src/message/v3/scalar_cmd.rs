@@ -20,6 +20,7 @@ pub struct ScalarSubcommandV3 {
   #[serde(rename = "Index")]
   index: u32,
   #[serde(rename = "Scalar")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0.0, max = 1.0)))]
   scalar: f64,
   #[serde(rename = "ActuatorType")]
   actuator_type: OutputType,
@@ -39,11 +40,13 @@ impl ScalarSubcommandV3 {
 #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ScalarCmdV3 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,
   #[serde(rename = "Scalars")]
   #[getset(get = "pub")]
+  #[cfg_attr(feature = "schema-gen", schemars(length(min = 1)))]
   scalars: Vec<ScalarSubcommandV3>,
 }
 

@@ -128,7 +128,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -154,7 +154,7 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "Type": {
@@ -174,7 +174,10 @@
       "enum": [
         "Read",
         "Subscribe",
-        "Unsubscribe"
+        "Unsubscribe",
+        "read",
+        "subscribe",
+        "unsubscribe"
       ],
       "type": "string"
     },
@@ -207,7 +210,7 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -366,7 +369,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -379,7 +382,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -395,7 +398,7 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "ProtocolVersionMajor": {
@@ -419,7 +422,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -448,7 +451,7 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "Inputs": {
@@ -469,7 +472,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },

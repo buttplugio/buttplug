@@ -232,6 +232,7 @@
         },
         "Id": {
           "format": "uint32",
+          "maximum": 0,
           "minimum": 0,
           "type": "integer"
         }
@@ -256,7 +257,7 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -309,6 +310,7 @@
         },
         "Id": {
           "format": "uint32",
+          "maximum": 0,
           "minimum": 0,
           "type": "integer"
         }
@@ -376,7 +378,7 @@
         "Id": {
           "description": "Message Id, used for matching message pairs in remote connection instances.",
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -404,6 +406,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
+          "maximum": 0,
           "minimum": 0,
           "type": "integer"
         }
@@ -482,7 +485,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "MaxPingTime": {

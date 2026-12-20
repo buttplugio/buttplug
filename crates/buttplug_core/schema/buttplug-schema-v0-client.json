@@ -145,18 +145,18 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "Position": {
           "format": "uint8",
-          "maximum": 255,
+          "maximum": 99,
           "minimum": 0,
           "type": "integer"
         },
         "Speed": {
           "format": "uint8",
-          "maximum": 255,
+          "maximum": 99,
           "minimum": 0,
           "type": "integer"
         }
@@ -173,7 +173,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -186,7 +186,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -202,7 +202,7 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "MessageVersion": {
@@ -225,11 +225,13 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "Speed": {
           "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
           "type": "number"
         }
       },
@@ -244,7 +246,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -257,7 +259,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -275,7 +277,7 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -289,7 +291,7 @@
       "properties": {
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -310,11 +312,12 @@
         },
         "Id": {
           "format": "uint32",
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         },
         "Speed": {
           "format": "uint32",
+          "maximum": 99,
           "minimum": 0,
           "type": "integer"
         }

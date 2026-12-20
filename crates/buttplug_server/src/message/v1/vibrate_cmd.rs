@@ -19,6 +19,7 @@ pub struct VibrateSubcommandV1 {
   #[serde(rename = "Index")]
   index: u32,
   #[serde(rename = "Speed")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0.0, max = 1.0)))]
   speed: f64,
 }
 
@@ -32,11 +33,13 @@ impl VibrateSubcommandV1 {
 #[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct VibrateCmdV1 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,
   #[serde(rename = "Speeds")]
   #[getset(get = "pub")]
+  #[cfg_attr(feature = "schema-gen", schemars(length(min = 1)))]
   speeds: Vec<VibrateSubcommandV1>,
 }
 
