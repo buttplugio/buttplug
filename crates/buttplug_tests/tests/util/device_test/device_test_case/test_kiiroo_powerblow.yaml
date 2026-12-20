@@ -54,3 +54,34 @@ device_commands:
                   endpoint: tx
                   data: [0x80, 0x28]
                   write_with_response: true
+  # Duration clamp at max: 12750 ms -> 0xff time units, full intensity.
+  - !VersionGated
+      min_spec_version: 4
+      commands:
+        - !Messages
+            device_index: 0
+            messages:
+              - !Linear
+                - Index: 1
+                  Position: 1.0
+                  Duration: 12750
+        - !Commands
+            device_index: 0
+            commands:
+              - !Write
+                  endpoint: tx
+                  data: [0xff, 0xff]
+                  write_with_response: true
+  # Battery: standard 0x2A19 pull read; canned 87% response.
+  - !Events
+      device_index: 0
+      events:
+        - !Reads
+          - endpoint: rxblebattery
+            data: [87]
+  - !Messages
+      device_index: 0
+      messages:
+        - !Battery
+          expected_power: 0.87
+          run_async: false

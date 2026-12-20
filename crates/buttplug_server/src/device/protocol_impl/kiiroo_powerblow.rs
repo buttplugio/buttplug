@@ -6,16 +6,11 @@
 // for full license information.
 
 use crate::device::{
-  hardware::{Hardware, HardwareCommand, HardwareReadCmd, HardwareWriteCmd},
+  hardware::{HardwareCommand, HardwareWriteCmd},
   protocol::{ProtocolHandler, generic_protocol_setup},
 };
-use buttplug_core::{
-  errors::ButtplugDeviceError,
-  message::{self, InputReadingV4, InputTypeReading, InputValue},
-};
+use buttplug_core::errors::ButtplugDeviceError;
 use buttplug_server_device_config::Endpoint;
-use futures::{FutureExt, future::BoxFuture};
-use std::sync::Arc;
 use uuid::{Uuid, uuid};
 
 const KIIROO_POWERBLOW_PROTOCOL_UUID: Uuid = uuid!("93458b1f-4ed5-4744-9c88-e30ab46c601f");
@@ -107,30 +102,5 @@ impl ProtocolHandler for KiirooPowerBlow {
       )
       .into(),
     ])
-  }
-
-  // Standard Battery Service 0x180F / 0x2A19, also read by the official app.
-  fn handle_battery_level_cmd(
-    &self,
-    device_index: u32,
-    device: Arc<Hardware>,
-    feature_index: u32,
-    feature_id: Uuid,
-  ) -> BoxFuture<'_, Result<InputReadingV4, ButtplugDeviceError>> {
-    debug!("Trying to get battery reading.");
-    let msg = HardwareReadCmd::new(feature_id, Endpoint::RxBLEBattery, 20, 0);
-    let fut = device.read_value(&msg);
-    async move {
-      let hw_msg = fut.await?;
-      let data = hw_msg.data();
-      let battery_reading = message::InputReadingV4::new(
-        device_index,
-        feature_index,
-        InputTypeReading::Battery(InputValue::new(data[0])),
-      );
-      debug!("Got battery reading: {}", data[0]);
-      Ok(battery_reading)
-    }
-    .boxed()
   }
 }
