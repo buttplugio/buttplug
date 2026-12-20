@@ -11557,7 +11557,8 @@
         {
           "btle": {
             "names": [
-              "PowerBlow R1"
+              "PowerBlow R1",
+              "Xontrol C2"
             ],
             "services": {
               "00001400-0000-1000-8000-00805f9b34fb": {

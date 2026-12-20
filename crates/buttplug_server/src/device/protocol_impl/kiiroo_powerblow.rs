@@ -26,7 +26,7 @@ generic_protocol_setup!(KiirooPowerBlow, "kiiroo-powerblow");
 pub struct KiirooPowerBlow {}
 
 impl ProtocolHandler for KiirooPowerBlow {
-  // PowerBlow R1.
+  // PowerBlow R1 (the official app also matches the name "Xontrol C2").
   //
   // Both motor commands are 2 bytes [intensity, time]: byte 0 is suction
   // intensity (1..=255, linear in percent of the device maximum), byte 1 is a
