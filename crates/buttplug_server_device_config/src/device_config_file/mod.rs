@@ -10,7 +10,12 @@ mod device;
 mod feature;
 pub(crate) use feature::ConfigUserDeviceFeature;
 mod protocol;
+#[cfg(feature = "schema-gen")]
+mod schema;
 mod user;
+
+#[cfg(feature = "schema-gen")]
+pub use schema::{base_device_config_schema, user_device_config_schema};
 
 pub use user::{
   SimulatedDeviceArchetype,
