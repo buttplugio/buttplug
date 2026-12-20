@@ -59,6 +59,8 @@ macro_rules! extract_device_index {
   };
 }
 
+#[cfg(feature = "schema-gen")]
+pub mod schema;
 pub mod serializer;
 pub mod server_device_attributes;
 mod v0;

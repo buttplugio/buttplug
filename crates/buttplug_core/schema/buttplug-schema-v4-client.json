@@ -1,0 +1,489 @@
+{
+  "$defs": {
+    "ButtplugClientMessageV4": {
+      "description": "Represents all client-to-server messages in v4 of the Buttplug Spec",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "RequestServerInfo": {
+              "$ref": "#/$defs/RequestServerInfoV4"
+            }
+          },
+          "required": [
+            "RequestServerInfo"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Ping": {
+              "$ref": "#/$defs/PingV0"
+            }
+          },
+          "required": [
+            "Ping"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StartScanning": {
+              "$ref": "#/$defs/StartScanningV0"
+            }
+          },
+          "required": [
+            "StartScanning"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StopScanning": {
+              "$ref": "#/$defs/StopScanningV0"
+            }
+          },
+          "required": [
+            "StopScanning"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "RequestDeviceList": {
+              "$ref": "#/$defs/RequestDeviceListV0"
+            }
+          },
+          "required": [
+            "RequestDeviceList"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StopCmd": {
+              "$ref": "#/$defs/StopCmdV4"
+            }
+          },
+          "required": [
+            "StopCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "OutputCmd": {
+              "$ref": "#/$defs/OutputCmdV4"
+            }
+          },
+          "required": [
+            "OutputCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "InputCmd": {
+              "$ref": "#/$defs/InputCmdV4"
+            }
+          },
+          "required": [
+            "InputCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Disconnect": {
+              "$ref": "#/$defs/DisconnectV4"
+            }
+          },
+          "required": [
+            "Disconnect"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ButtplugMessageSpecVersion": {
+      "description": "Enum of possible [Buttplug Message\nSpec](https://buttplug-spec.docs.buttplug.io) versions.",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "type": "integer"
+    },
+    "DisconnectV4": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "InputCmdV4": {
+      "properties": {
+        "Command": {
+          "$ref": "#/$defs/InputCommandType"
+        },
+        "DeviceIndex": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "FeatureIndex": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Type": {
+          "$ref": "#/$defs/InputType"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "FeatureIndex",
+        "Type",
+        "Command"
+      ],
+      "type": "object"
+    },
+    "InputCommandType": {
+      "enum": [
+        "Read",
+        "Subscribe",
+        "Unsubscribe"
+      ],
+      "type": "string"
+    },
+    "InputType": {
+      "description": "Auto-generated discriminant enum variants",
+      "enum": [
+        "Battery",
+        "Rssi",
+        "Button",
+        "Pressure",
+        "Depth",
+        "Position"
+      ],
+      "type": "string"
+    },
+    "OutputCmdV4": {
+      "properties": {
+        "Command": {
+          "$ref": "#/$defs/OutputCommand"
+        },
+        "DeviceIndex": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "FeatureIndex": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "FeatureIndex",
+        "Command"
+      ],
+      "type": "object"
+    },
+    "OutputCommand": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Vibrate": {
+              "$ref": "#/$defs/OutputValue"
+            }
+          },
+          "required": [
+            "Vibrate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Rotate": {
+              "$ref": "#/$defs/OutputValue"
+            }
+          },
+          "required": [
+            "Rotate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Oscillate": {
+              "$ref": "#/$defs/OutputValue"
+            }
+          },
+          "required": [
+            "Oscillate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Constrict": {
+              "$ref": "#/$defs/OutputValue"
+            }
+          },
+          "required": [
+            "Constrict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Spray": {
+              "$ref": "#/$defs/OutputValue"
+            }
+          },
+          "required": [
+            "Spray"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Temperature": {
+              "$ref": "#/$defs/OutputValue"
+            }
+          },
+          "required": [
+            "Temperature"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Led": {
+              "$ref": "#/$defs/OutputValue"
+            }
+          },
+          "required": [
+            "Led"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Position": {
+              "$ref": "#/$defs/OutputValue"
+            }
+          },
+          "required": [
+            "Position"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "HwPositionWithDuration": {
+              "$ref": "#/$defs/OutputHwPositionWithDuration"
+            }
+          },
+          "required": [
+            "HwPositionWithDuration"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OutputHwPositionWithDuration": {
+      "properties": {
+        "Duration": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Value": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Value",
+        "Duration"
+      ],
+      "type": "object"
+    },
+    "OutputValue": {
+      "properties": {
+        "Value": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Value"
+      ],
+      "type": "object"
+    },
+    "PingV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "RequestDeviceListV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "RequestServerInfoV4": {
+      "properties": {
+        "ClientName": {
+          "type": "string"
+        },
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ProtocolVersionMajor": {
+          "$ref": "#/$defs/ButtplugMessageSpecVersion"
+        },
+        "ProtocolVersionMinor": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "ClientName",
+        "ProtocolVersionMajor",
+        "ProtocolVersionMinor"
+      ],
+      "type": "object"
+    },
+    "StartScanningV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "StopCmdV4": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "FeatureIndex": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Inputs": {
+          "default": true,
+          "type": "boolean"
+        },
+        "Outputs": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "StopScanningV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/ButtplugClientMessageV4"
+  },
+  "minItems": 1,
+  "title": "Buttplug Protocol v4 Client Messages",
+  "type": "array"
+}
