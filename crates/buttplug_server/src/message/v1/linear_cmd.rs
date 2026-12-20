@@ -76,6 +76,11 @@ impl ButtplugDeviceMessage for LinearCmdV1 {
 impl ButtplugMessageValidator for LinearCmdV1 {
   fn is_valid(&self) -> Result<(), ButtplugMessageError> {
     self.is_not_system_id(self.id)?;
+    if self.vectors.is_empty() {
+      return Err(ButtplugMessageError::InvalidMessageContents(
+        "LinearCmd must contain at least one vector subcommand.".to_owned(),
+      ));
+    }
     for vec in &self.vectors {
       self.is_in_command_range(
         vec.position,

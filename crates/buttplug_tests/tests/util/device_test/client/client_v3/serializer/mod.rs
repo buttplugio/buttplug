@@ -8,31 +8,22 @@
 use buttplug_core::message::{
   ButtplugMessage,
   ButtplugMessageFinalizer,
+  ButtplugMessageValidator,
   serializer::{
     ButtplugMessageSerializer,
     ButtplugSerializedMessage,
     ButtplugSerializerError,
-    json_serializer::{create_message_validator, deserialize_to_message, vec_to_protocol_json},
+    json_serializer::{deserialize_to_message, vec_to_protocol_json},
   },
 };
 use buttplug_server::message::{ButtplugClientMessageV3, ButtplugServerMessageV3};
 
-use jsonschema::Validator;
 use serde::{Deserialize, Serialize};
 use std::fmt::Debug;
 use tracing::error;
 
-pub struct ButtplugClientJSONSerializerImpl {
-  validator: Validator,
-}
-
-impl Default for ButtplugClientJSONSerializerImpl {
-  fn default() -> Self {
-    Self {
-      validator: create_message_validator(),
-    }
-  }
-}
+#[derive(Default)]
+pub struct ButtplugClientJSONSerializerImpl;
 
 impl ButtplugClientJSONSerializerImpl {
   pub fn deserialize<T>(
@@ -40,10 +31,14 @@ impl ButtplugClientJSONSerializerImpl {
     msg: &ButtplugSerializedMessage,
   ) -> Result<Vec<T>, ButtplugSerializerError>
   where
-    T: serde::de::DeserializeOwned + ButtplugMessageFinalizer + Clone + Debug,
+    T: serde::de::DeserializeOwned
+      + ButtplugMessageFinalizer
+      + ButtplugMessageValidator
+      + Clone
+      + Debug,
   {
     if let ButtplugSerializedMessage::Text(text_msg) = msg {
-      deserialize_to_message::<T>(Some(&self.validator), text_msg)
+      deserialize_to_message::<T>(text_msg)
     } else {
       Err(ButtplugSerializerError::BinaryDeserializationError)
     }
@@ -53,11 +48,11 @@ impl ButtplugClientJSONSerializerImpl {
   where
     T: ButtplugMessage + Serialize + Deserialize<'static> + Debug,
   {
-    ButtplugSerializedMessage::Text(match vec_to_protocol_json(&self.validator, msg) {
+    ButtplugSerializedMessage::Text(match vec_to_protocol_json(msg) {
       Ok(m) => m,
       Err(e) => {
         error!(
-          "SERIALIZER AND/OR MESSAGE SCHEMA SEEMS COMPLETELY BROKEN, SENDING BACK NULL. ERROR: {:?}",
+          "SERIALIZER SEEMS COMPLETELY BROKEN, SENDING BACK NULL. ERROR: {:?}",
           e
         );
         String::new()

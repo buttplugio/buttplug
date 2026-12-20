@@ -76,6 +76,11 @@ impl ButtplugDeviceMessage for ScalarCmdV3 {
 impl ButtplugMessageValidator for ScalarCmdV3 {
   fn is_valid(&self) -> Result<(), ButtplugMessageError> {
     self.is_not_system_id(self.id)?;
+    if self.scalars.is_empty() {
+      return Err(ButtplugMessageError::InvalidMessageContents(
+        "ScalarCmd must contain at least one scalar subcommand.".to_owned(),
+      ));
+    }
     for level in &self.scalars {
       self.is_in_command_range(
         level.scalar,

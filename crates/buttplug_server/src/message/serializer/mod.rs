@@ -12,22 +12,17 @@ use buttplug_core::{
     ButtplugClientMessageV4,
     ButtplugMessageFinalizer,
     ButtplugMessageSpecVersion,
+    ButtplugMessageValidator,
     ButtplugServerMessageCurrent,
     ButtplugServerMessageV4,
     serializer::{
       ButtplugMessageSerializer,
       ButtplugSerializedMessage,
       ButtplugSerializerError,
-      json_serializer::{
-        create_message_validator,
-        deserialize_to_message,
-        msg_to_protocol_json,
-        vec_to_protocol_json,
-      },
+      json_serializer::{deserialize_to_message, msg_to_protocol_json, vec_to_protocol_json},
     },
   },
 };
-use jsonschema::Validator;
 use once_cell::sync::OnceCell;
 use serde::Deserialize;
 
@@ -53,6 +48,9 @@ struct RequestServerInfoMessage {
 impl ButtplugMessageFinalizer for RequestServerInfoMessage {
 }
 
+impl ButtplugMessageValidator for RequestServerInfoMessage {
+}
+
 #[derive(Deserialize, Clone, Debug)]
 struct RequestServerInfoVersion {
   #[serde(rename = "Id")]
@@ -68,18 +66,9 @@ struct RequestServerInfoVersion {
 impl ButtplugMessageFinalizer for RequestServerInfoVersion {
 }
 
+#[derive(Default)]
 pub struct ButtplugServerJSONSerializer {
   pub(super) message_version: OnceCell<message::ButtplugMessageSpecVersion>,
-  validator: Validator,
-}
-
-impl Default for ButtplugServerJSONSerializer {
-  fn default() -> Self {
-    Self {
-      message_version: OnceCell::new(),
-      validator: create_message_validator(),
-    }
-  }
 }
 
 impl ButtplugServerJSONSerializer {
@@ -108,35 +97,35 @@ impl ButtplugMessageSerializer for ButtplugServerJSONSerializer {
     if let Some(version) = self.message_version.get() {
       return Ok(match version {
         ButtplugMessageSpecVersion::Version0 => {
-          deserialize_to_message::<ButtplugClientMessageV0>(Some(&self.validator), msg)?
+          deserialize_to_message::<ButtplugClientMessageV0>(msg)?
             .iter()
             .cloned()
             .map(|m| m.into())
             .collect()
         }
         ButtplugMessageSpecVersion::Version1 => {
-          deserialize_to_message::<ButtplugClientMessageV1>(Some(&self.validator), msg)?
+          deserialize_to_message::<ButtplugClientMessageV1>(msg)?
             .iter()
             .cloned()
             .map(|m| m.into())
             .collect()
         }
         ButtplugMessageSpecVersion::Version2 => {
-          deserialize_to_message::<ButtplugClientMessageV2>(Some(&self.validator), msg)?
+          deserialize_to_message::<ButtplugClientMessageV2>(msg)?
             .iter()
             .cloned()
             .map(|m| m.into())
             .collect()
         }
         ButtplugMessageSpecVersion::Version3 => {
-          deserialize_to_message::<ButtplugClientMessageV3>(Some(&self.validator), msg)?
+          deserialize_to_message::<ButtplugClientMessageV3>(msg)?
             .iter()
             .cloned()
             .map(|m| m.into())
             .collect()
         }
         ButtplugMessageSpecVersion::Version4 => {
-          deserialize_to_message::<ButtplugClientMessageV4>(Some(&self.validator), msg)?
+          deserialize_to_message::<ButtplugClientMessageV4>(msg)?
             .iter()
             .cloned()
             .map(|m| m.into())
@@ -148,22 +137,22 @@ impl ButtplugMessageSerializer for ButtplugServerJSONSerializer {
     // to get the version. As of v4, RequestServerInfo is of a different layout than RSI v0-v3,
     // therefore we need to step through versions for compatibility sake.
     info!("{:?}", msg);
-    let msg_version =
-      if let Ok(msg_union) = deserialize_to_message::<RequestServerInfoMessage>(None, msg) {
-        if msg_union.is_empty() {
-          Err(ButtplugSerializerError::MessageSpecVersionNotReceived)
-        } else if let Some(v) = msg_union[0].rsi.api_major_version {
-          ButtplugMessageSpecVersion::try_from(v as i32)
-            .map_err(|_| ButtplugSerializerError::MessageSpecVersionNotReceived)
-        } else if let Some(v) = msg_union[0].rsi.message_version {
-          ButtplugMessageSpecVersion::try_from(v as i32)
-            .map_err(|_| ButtplugSerializerError::MessageSpecVersionNotReceived)
-        } else {
-          Ok(ButtplugMessageSpecVersion::Version0)
-        }
-      } else {
+    let msg_version = if let Ok(msg_union) = deserialize_to_message::<RequestServerInfoMessage>(msg)
+    {
+      if msg_union.is_empty() {
         Err(ButtplugSerializerError::MessageSpecVersionNotReceived)
-      }?;
+      } else if let Some(v) = msg_union[0].rsi.api_major_version {
+        ButtplugMessageSpecVersion::try_from(v as i32)
+          .map_err(|_| ButtplugSerializerError::MessageSpecVersionNotReceived)
+      } else if let Some(v) = msg_union[0].rsi.message_version {
+        ButtplugMessageSpecVersion::try_from(v as i32)
+          .map_err(|_| ButtplugSerializerError::MessageSpecVersionNotReceived)
+      } else {
+        Ok(ButtplugMessageSpecVersion::Version0)
+      }
+    } else {
+      Err(ButtplugSerializerError::MessageSpecVersionNotReceived)
+    }?;
 
     info!("Setting JSON Wrapper message version to {}", msg_version);
     self
@@ -189,9 +178,8 @@ impl ButtplugMessageSerializer for ButtplugServerJSONSerializer {
               ))),
             })
             .collect();
-          vec_to_protocol_json(&self.validator, &msg_vec).map_err(|e| {
-            vec_to_protocol_json(&self.validator, &[ButtplugServerMessageV0::Error(e)])
-          })
+          vec_to_protocol_json(&msg_vec)
+            .map_err(|e| vec_to_protocol_json(&[ButtplugServerMessageV0::Error(e)]))
         }
         ButtplugMessageSpecVersion::Version1 => {
           let msg_vec: Vec<ButtplugServerMessageV1> = msgs
@@ -205,9 +193,8 @@ impl ButtplugMessageSerializer for ButtplugServerJSONSerializer {
               ))),
             })
             .collect();
-          vec_to_protocol_json(&self.validator, &msg_vec).map_err(|e| {
-            vec_to_protocol_json(&self.validator, &[ButtplugServerMessageV1::Error(e)])
-          })
+          vec_to_protocol_json(&msg_vec)
+            .map_err(|e| vec_to_protocol_json(&[ButtplugServerMessageV1::Error(e)]))
         }
         ButtplugMessageSpecVersion::Version2 => {
           let msg_vec: Vec<ButtplugServerMessageV2> = msgs
@@ -221,9 +208,8 @@ impl ButtplugMessageSerializer for ButtplugServerJSONSerializer {
               ))),
             })
             .collect();
-          vec_to_protocol_json(&self.validator, &msg_vec).map_err(|e| {
-            vec_to_protocol_json(&self.validator, &[ButtplugServerMessageV2::Error(e)])
-          })
+          vec_to_protocol_json(&msg_vec)
+            .map_err(|e| vec_to_protocol_json(&[ButtplugServerMessageV2::Error(e)]))
         }
         ButtplugMessageSpecVersion::Version3 => {
           let msg_vec: Vec<ButtplugServerMessageV3> = msgs
@@ -237,9 +223,8 @@ impl ButtplugMessageSerializer for ButtplugServerJSONSerializer {
               ))),
             })
             .collect();
-          vec_to_protocol_json(&self.validator, &msg_vec).map_err(|e| {
-            vec_to_protocol_json(&self.validator, &[ButtplugServerMessageV3::Error(e)])
-          })
+          vec_to_protocol_json(&msg_vec)
+            .map_err(|e| vec_to_protocol_json(&[ButtplugServerMessageV3::Error(e)]))
         }
         ButtplugMessageSpecVersion::Version4 => {
           let msg_vec: Vec<ButtplugServerMessageV4> = msgs
@@ -253,9 +238,8 @@ impl ButtplugMessageSerializer for ButtplugServerJSONSerializer {
               ))),
             })
             .collect();
-          vec_to_protocol_json(&self.validator, &msg_vec).map_err(|e| {
-            vec_to_protocol_json(&self.validator, &[ButtplugServerMessageV4::Error(e)])
-          })
+          vec_to_protocol_json(&msg_vec)
+            .map_err(|e| vec_to_protocol_json(&[ButtplugServerMessageV4::Error(e)]))
         }
       };
       ButtplugSerializedMessage::Text(match msg {
@@ -267,7 +251,7 @@ impl ButtplugMessageSerializer for ButtplugServerJSONSerializer {
           }
           Err(e) => {
             error!(
-              "SERIALIZER AND/OR MESSAGE SCHEMA SEEMS COMPLETELY BROKEN, SENDING BACK NULL. ERROR: {:?}",
+              "SERIALIZER SEEMS COMPLETELY BROKEN, SENDING BACK NULL. ERROR: {:?}",
               e
             );
             String::new()
@@ -514,5 +498,126 @@ mod test {
       }
       other => panic!("expected v4 Disconnect message, got: {other:?}"),
     }
+  }
+
+  #[test]
+  fn test_server_rejects_empty_message_array() {
+    let serializer = ButtplugServerJSONSerializer::default();
+    serializer.force_message_version(&ButtplugMessageSpecVersion::Version4);
+    assert!(
+      serializer
+        .deserialize(&ButtplugSerializedMessage::Text("[]".to_owned()))
+        .is_err()
+    );
+    assert!(
+      serializer
+        .deserialize(&ButtplugSerializedMessage::Text("".to_owned()))
+        .is_err()
+    );
+  }
+
+  #[test]
+  fn test_server_rejects_invalid_id() {
+    let serializer = ButtplugServerJSONSerializer::default();
+    serializer.force_message_version(&ButtplugMessageSpecVersion::Version4);
+    let err = serializer
+      .deserialize(&ButtplugSerializedMessage::Text(
+        r#"[{"StartScanning":{"Id":0}}]"#.to_owned(),
+      ))
+      .expect_err("Client message with system Id 0 should be rejected");
+    assert!(
+      err.to_string().contains("Id"),
+      "Expected Id validation error, got: {err}"
+    );
+  }
+
+  #[test]
+  fn test_server_rejects_out_of_range_v0_to_v3_values() {
+    let cases = [
+      (
+        ButtplugMessageSpecVersion::Version0,
+        r#"[{"SingleMotorVibrateCmd":{"Id":1,"DeviceIndex":0,"Speed":1.5}}]"#,
+      ),
+      (
+        ButtplugMessageSpecVersion::Version0,
+        r#"[{"FleshlightLaunchFW12Cmd":{"Id":1,"DeviceIndex":0,"Position":100,"Speed":50}}]"#,
+      ),
+      (
+        ButtplugMessageSpecVersion::Version1,
+        r#"[{"VibrateCmd":{"Id":1,"DeviceIndex":0,"Speeds":[{"Index":0,"Speed":-0.1}]}}]"#,
+      ),
+      (
+        ButtplugMessageSpecVersion::Version1,
+        r#"[{"RotateCmd":{"Id":1,"DeviceIndex":0,"Rotations":[{"Index":0,"Speed":1.1,"Clockwise":true}]}}]"#,
+      ),
+      (
+        ButtplugMessageSpecVersion::Version1,
+        r#"[{"LinearCmd":{"Id":1,"DeviceIndex":0,"Vectors":[{"Index":0,"Duration":500,"Position":2.0}]}}]"#,
+      ),
+      (
+        ButtplugMessageSpecVersion::Version3,
+        r#"[{"ScalarCmd":{"Id":1,"DeviceIndex":0,"Scalars":[{"Index":0,"Scalar":1.5,"ActuatorType":"Vibrate"}]}}]"#,
+      ),
+    ];
+
+    for (version, json) in cases {
+      let serializer = ButtplugServerJSONSerializer::default();
+      serializer.force_message_version(&version);
+      assert!(
+        serializer
+          .deserialize(&ButtplugSerializedMessage::Text(json.to_owned()))
+          .is_err(),
+        "Expected out-of-range error for {version}: {json}"
+      );
+    }
+  }
+
+  #[test]
+  fn test_server_rejects_empty_v1_to_v3_subcommand_arrays() {
+    let cases = [
+      (
+        ButtplugMessageSpecVersion::Version1,
+        r#"[{"VibrateCmd":{"Id":1,"DeviceIndex":0,"Speeds":[]}}]"#,
+      ),
+      (
+        ButtplugMessageSpecVersion::Version1,
+        r#"[{"RotateCmd":{"Id":1,"DeviceIndex":0,"Rotations":[]}}]"#,
+      ),
+      (
+        ButtplugMessageSpecVersion::Version1,
+        r#"[{"LinearCmd":{"Id":1,"DeviceIndex":0,"Vectors":[]}}]"#,
+      ),
+      (
+        ButtplugMessageSpecVersion::Version3,
+        r#"[{"ScalarCmd":{"Id":1,"DeviceIndex":0,"Scalars":[]}}]"#,
+      ),
+    ];
+
+    for (version, json) in cases {
+      let serializer = ButtplugServerJSONSerializer::default();
+      serializer.force_message_version(&version);
+      assert!(
+        serializer
+          .deserialize(&ButtplugSerializedMessage::Text(json.to_owned()))
+          .is_err(),
+        "Expected empty subcommand array error for {version}: {json}"
+      );
+    }
+  }
+
+  #[test]
+  fn test_server_deserialization_error_includes_path() {
+    let serializer = ButtplugServerJSONSerializer::default();
+    serializer.force_message_version(&ButtplugMessageSpecVersion::Version4);
+    let err = serializer
+      .deserialize(&ButtplugSerializedMessage::Text(
+        r#"[{"OutputCmd":{"Id":1,"DeviceIndex":0,"FeatureIndex":0,"Command":{"Vibrate":{"Value":"bad"}}}}]"#.to_owned(),
+      ))
+      .expect_err("Expected type error");
+    let err_str = err.to_string();
+    assert!(
+      err_str.contains("[0].OutputCmd.Command.Vibrate.Value"),
+      "Expected serde_path_to_error path '[0].OutputCmd.Command.Vibrate.Value' in error, got: {err_str}"
+    );
   }
 }

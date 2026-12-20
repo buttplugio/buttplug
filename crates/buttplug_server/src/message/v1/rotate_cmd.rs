@@ -76,6 +76,11 @@ impl ButtplugDeviceMessage for RotateCmdV1 {
 impl ButtplugMessageValidator for RotateCmdV1 {
   fn is_valid(&self) -> Result<(), ButtplugMessageError> {
     self.is_not_system_id(self.id)?;
+    if self.rotations.is_empty() {
+      return Err(ButtplugMessageError::InvalidMessageContents(
+        "RotateCmd must contain at least one rotation subcommand.".to_owned(),
+      ));
+    }
     for rotation in &self.rotations {
       self.is_in_command_range(
         rotation.speed,
