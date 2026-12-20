@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, CopyGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct BaseFeatureSettings {
   #[serde(skip_serializing_if = "Option::is_none", default)]
   #[getset(get_copy = "pub")]
@@ -41,6 +42,7 @@ impl BaseFeatureSettings {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 struct UserDeviceFeatureOutputValueProperties {
   #[serde(skip_serializing_if = "Option::is_none")]
   value: Option<RangeInclusive<u32>>,
@@ -70,6 +72,7 @@ impl From<&ServerDeviceFeatureOutputValueProperties> for UserDeviceFeatureOutput
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 struct UserDeviceFeatureOutputPositionProperties {
   #[serde(skip_serializing_if = "Option::is_none")]
   value: Option<RangeInclusive<u32>>,
@@ -105,6 +108,7 @@ impl From<&ServerDeviceFeatureOutputPositionProperties>
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 struct UserDeviceFeatureOutputHwPositionWithDurationProperties {
   #[serde(skip_serializing_if = "Option::is_none")]
   value: Option<RangeInclusive<u32>>,
@@ -147,6 +151,7 @@ impl From<&ServerDeviceFeatureOutputHwPositionWithDurationProperties>
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 enum UserDeviceFeatureOutput {
   Vibrate(UserDeviceFeatureOutputValueProperties),
@@ -242,6 +247,7 @@ impl From<&ServerDeviceFeatureOutput> for UserDeviceFeatureOutput {
 }
 
 #[derive(Clone, Debug, Default, Getters, Serialize, Deserialize, CopyGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ConfigBaseDeviceFeature {
   #[getset(get_copy = "pub")]
   index: u32,
@@ -276,6 +282,7 @@ impl From<ConfigBaseDeviceFeature> for ServerDeviceFeature {
 }
 
 #[derive(Clone, Debug, Default, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ConfigUserDeviceFeature {
   #[getset(get_copy = "pub")]
   id: Uuid,

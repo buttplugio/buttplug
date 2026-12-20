@@ -63,13 +63,42 @@ where
   Ok((!specifiers.is_empty()).then_some(specifiers))
 }
 
+#[cfg(feature = "schema-gen")]
+fn communication_specifiers_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+  let known_specifier = generator.subschema_for::<ProtocolCommunicationSpecifier>();
+  let known_names: Vec<&str> = KNOWN_COMMUNICATION_SPECIFIERS.to_vec();
+  schemars::json_schema!({
+    "type": ["array", "null"],
+    "items": {
+      "anyOf": [
+        known_specifier,
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": {
+            "not": {
+              "enum": known_names
+            }
+          }
+        }
+      ]
+    }
+  })
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone, Default, Getters, Setters, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub", get_mut = "pub(crate)")]
 pub(super) struct ProtocolDefinition {
   #[serde(
     default,
     deserialize_with = "deserialize_communication_specifiers",
     skip_serializing_if = "Option::is_none"
+  )]
+  #[cfg_attr(
+    feature = "schema-gen",
+    schemars(schema_with = "communication_specifiers_schema")
   )]
   pub communication: Option<Vec<ProtocolCommunicationSpecifier>>,
   #[serde(skip_serializing_if = "Option::is_none")]

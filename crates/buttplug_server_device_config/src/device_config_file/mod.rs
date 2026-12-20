@@ -41,6 +41,7 @@ pub static DEVICE_CONFIGURATION_JSON: &str =
   include_str!("../../build-config/buttplug-device-config-v5.json");
 
 #[derive(Deserialize, Serialize, Debug, CopyGetters, Clone, Copy)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub", get_mut = "pub")]
 struct ConfigVersion {
   pub major: u32,
