@@ -23,6 +23,7 @@ pub fn user_device_config_schema() -> Schema {
 mod tests {
   use std::path::PathBuf;
 
+  use buttplug_core::message::{InputCommandType, InputType};
   use serde_json::{Value, json};
 
   use super::*;
@@ -294,6 +295,138 @@ mod tests {
     assert!(
       !validator.is_valid(&invalid_endpoint),
       "Unknown endpoint name should fail schema validation"
+    );
+  }
+
+  #[test]
+  fn test_lowercase_input_commands_validate_and_deserialize() {
+    let validator = build_validator(&base_device_config_schema());
+
+    let config = json!({
+      "version": { "major": 5, "minor": 0 },
+      "protocols": {
+        "test-input-lowercase": {
+          "defaults": {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "Test Input Lowercase",
+            "features": [
+              {
+                "index": 0,
+                "id": "22222222-2222-2222-2222-222222222222",
+                "input": {
+                  "battery": {
+                    "value": [[0, 100]],
+                    "command": ["read"]
+                  },
+                  "button": {
+                    "value": [[0, 1]],
+                    "command": ["subscribe", "unsubscribe"]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    });
+
+    assert_valid(&validator, &config, "lowercase input commands");
+
+    let dcm = load_protocol_configs(&Some(config.to_string()), &None, false)
+      .expect("Base config with lowercase input commands should deserialize")
+      .finish()
+      .expect("DCM should build from base config with lowercase input commands");
+    let def = dcm
+      .device_definition(&UserDeviceIdentifier::new(
+        "addr",
+        "test-input-lowercase",
+        &None,
+      ))
+      .expect("Device definition should resolve");
+    let feature = def.features().get(&0).expect("Feature 0 should exist");
+    let battery_cmd = feature
+      .get_input(InputType::Battery)
+      .expect("Battery input should exist")
+      .properties()
+      .command;
+    assert_eq!(
+      battery_cmd,
+      enumflags2::BitFlags::from(InputCommandType::Read)
+    );
+
+    let button_cmd = feature
+      .get_input(InputType::Button)
+      .expect("Button input should exist")
+      .properties()
+      .command;
+    assert_eq!(
+      button_cmd,
+      InputCommandType::Subscribe | InputCommandType::Unsubscribe
+    );
+  }
+
+  #[test]
+  fn test_duplicate_input_commands_validate_and_deserialize() {
+    let schema = base_device_config_schema();
+    let schema_val: Value =
+      serde_json::to_value(&schema).expect("Schema should serialize to serde_json::Value");
+    let command_schema =
+      &schema_val["$defs"]["ServerDeviceFeatureInputProperties"]["properties"]["command"];
+    assert!(
+      command_schema.get("uniqueItems").is_none(),
+      "ServerDeviceFeatureInputProperties.command must not set uniqueItems, got: {command_schema}"
+    );
+
+    let validator = build_validator(&schema);
+
+    let config = json!({
+      "version": { "major": 5, "minor": 0 },
+      "protocols": {
+        "test-input-duplicate": {
+          "defaults": {
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Test Input Duplicate",
+            "features": [
+              {
+                "index": 0,
+                "id": "44444444-4444-4444-4444-444444444444",
+                "input": {
+                  "battery": {
+                    "value": [[0, 100]],
+                    "command": ["Read", "Read"]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    });
+
+    assert_valid(&validator, &config, "duplicate input commands");
+
+    let dcm = load_protocol_configs(&Some(config.to_string()), &None, false)
+      .expect("Base config with duplicate input commands should deserialize")
+      .finish()
+      .expect("DCM should build from base config with duplicate input commands");
+    let def = dcm
+      .device_definition(&UserDeviceIdentifier::new(
+        "addr",
+        "test-input-duplicate",
+        &None,
+      ))
+      .expect("Device definition should resolve");
+    let battery_cmd = def
+      .features()
+      .get(&0)
+      .expect("Feature 0 should exist")
+      .get_input(InputType::Battery)
+      .expect("Battery input should exist")
+      .properties()
+      .command;
+    assert_eq!(
+      battery_cmd,
+      enumflags2::BitFlags::from(InputCommandType::Read)
     );
   }
 }

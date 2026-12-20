@@ -410,10 +410,7 @@ impl_output_type_conversions![
 pub struct ServerDeviceFeatureInputProperties {
   pub value: Vec<RangeInclusive<i32>>,
   #[serde(with = "buttplug_core::util::serializers::bitflags_seq")]
-  #[cfg_attr(
-    feature = "schema-gen",
-    schemars(with = "std::collections::HashSet<InputCommandType>")
-  )]
+  #[cfg_attr(feature = "schema-gen", schemars(with = "Vec<InputCommandType>"))]
   pub command: BitFlags<InputCommandType>,
 }
 

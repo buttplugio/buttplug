@@ -392,7 +392,10 @@
       "enum": [
         "Read",
         "Subscribe",
-        "Unsubscribe"
+        "Unsubscribe",
+        "read",
+        "subscribe",
+        "unsubscribe"
       ]
     },
     "LovenseConnectServiceSpecifier": {
@@ -633,8 +636,7 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/InputCommandType"
-          },
-          "uniqueItems": true
+          }
         },
         "value": {
           "type": "array",
