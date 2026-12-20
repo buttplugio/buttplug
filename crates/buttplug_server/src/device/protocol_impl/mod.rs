@@ -8,6 +8,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use crate::device::protocol::ProtocolIdentifierFactory;
+use crate::device::protocol_impl::svakom::mononii_skullman;
 
 // Utility mods
 pub mod fleshlight_launch_helper;
@@ -24,6 +25,7 @@ pub mod cowgirl;
 pub mod cowgirl_cone;
 pub mod cupido;
 pub mod deepsire;
+pub mod dglab;
 pub mod feelingso;
 pub mod fleshy_thrust;
 pub mod fluffer;
@@ -115,9 +117,11 @@ pub mod synchro;
 pub mod tcode_v03;
 pub mod thehandy;
 pub mod thehandy_v3;
+pub mod tingon;
 pub mod tryfun;
 pub mod tryfun_blackhole;
 pub mod tryfun_meta2;
+pub mod tryfun_rock;
 pub mod umove;
 pub mod utimi;
 pub mod vibcrafter;
@@ -183,6 +187,7 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
     &mut map,
     deepsire::setup::DeepSireIdentifierFactory::default(),
   );
+  add_to_protocol_map(&mut map, dglab::setup::DGLabIdentifierFactory::default());
   add_to_protocol_map(
     &mut map,
     hismith::setup::HismithIdentifierFactory::default(),
@@ -373,6 +378,10 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
   );
   add_to_protocol_map(
     &mut map,
+    mononii_skullman::setup::MononiiSkullmanIdentifierFactory::default(),
+  );
+  add_to_protocol_map(
+    &mut map,
     monsterpub::setup::MonsterPubIdentifierFactory::default(),
   );
   add_to_protocol_map(
@@ -558,6 +567,7 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
     &mut map,
     synchro::setup::SynchroIdentifierFactory::default(),
   );
+  add_to_protocol_map(&mut map, tingon::setup::TingonIdentifierFactory::default());
   add_to_protocol_map(&mut map, tryfun::setup::TryFunIdentifierFactory::default());
   add_to_protocol_map(
     &mut map,
@@ -566,6 +576,10 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
   add_to_protocol_map(
     &mut map,
     tryfun_meta2::setup::TryFunMeta2IdentifierFactory::default(),
+  );
+  add_to_protocol_map(
+    &mut map,
+    tryfun_rock::setup::TryFunRockIdentifierFactory::default(),
   );
   add_to_protocol_map(
     &mut map,

@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 59
+    "minor": 87
   },
   "protocols": {
     "activejoy": {
@@ -9,7 +9,8 @@
         {
           "btle": {
             "names": [
-              "SS-TD-YDTD-001"
+              "SS-TD-YDTD-001",
+              "TQ003-BLE-V1.0"
             ],
             "services": {
               "0000f0b0-0000-1000-8000-00805f9b34fb": {
@@ -18,6 +19,48 @@
               }
             }
           }
+        }
+      ],
+      "configurations": [
+        {
+          "id": "62e7b76d-ab99-42ca-89ea-865a6072451e",
+          "identifier": [
+            "SS-TD-YDTD-001"
+          ],
+          "name": "IntoYou Vibrator"
+        },
+        {
+          "features": [
+            {
+              "id": "06e88333-a9da-4af2-a824-31ddcf81e648",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "023b796d-66e4-42b5-b0ce-be3e74ac07ad",
+              "index": 1,
+              "output": {
+                "rotate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "1f544a4c-62d5-4b71-9e4e-e168506241c2",
+          "identifier": [
+            "TQ003-BLE-V1.0"
+          ],
+          "name": "IntoYou Dual Feature Device"
         }
       ],
       "defaults": {
@@ -35,8 +78,8 @@
             }
           }
         ],
-        "id": "62e7b76d-ab99-42ca-89ea-865a6072451e",
-        "name": "IntoYou Remote Egg Vibrator"
+        "id": "a68856ef-ac5e-4082-9f53-eb110d498558",
+        "name": "IntoYou Device"
       }
     },
     "adrienlastic": {
@@ -770,6 +813,90 @@
         "name": "DeepSire Device"
       }
     },
+    "dglab": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "47L127000",
+              "47L124000"
+            ],
+            "services": {
+              "0000180c-0000-1000-8000-00805f9b34fb": {
+                "rx": "0000150b-0000-1000-8000-00805f9b34fb",
+                "tx": "0000150a-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "configurations": [
+        {
+          "features": [
+            {
+              "id": "d32f15eb-0dbd-49a7-a05f-db6de40a83af",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    200
+                  ]
+                }
+              }
+            },
+            {
+              "id": "9f48dd44-d326-4317-8c54-44a35ef98424",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    200
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "97cb6eaa-9494-49bb-ad38-894538df7077",
+          "identifier": [
+            "47L127000"
+          ],
+          "name": "DG-Lab Opossum"
+        },
+        {
+          "features": [
+            {
+              "id": "1eb39711-a3bd-4906-8a3e-17913fb8fb0a",
+              "index": 0,
+              "input": {
+                "pressure": {
+                  "command": [
+                    "Subscribe"
+                  ],
+                  "value": [
+                    [
+                      -327670,
+                      327670
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "42f853e0-1196-4583-87c1-b352cc577a22",
+          "identifier": [
+            "47L124000"
+          ],
+          "name": "DG-Lab Civet"
+        }
+      ],
+      "defaults": {
+        "features": [],
+        "id": "46378da0-625e-4614-a8cd-588234706945",
+        "name": "DG-Lab Device"
+      }
+    },
     "feelingso": {
       "communication": [
         {
@@ -1480,6 +1607,7 @@
               "G331",
               "G326",
               "G335",
+              "K335",
               "G341",
               "G355",
               "G349",
@@ -1712,7 +1840,8 @@
         {
           "id": "d1a0cd58-1aa2-447c-bd7e-da471fdee5d8",
           "identifier": [
-            "G335"
+            "G335",
+            "K335"
           ],
           "name": "Galaku Unicorn Butt Plug"
         },
@@ -4447,7 +4576,7 @@
         {
           "btle": {
             "names": [
-              "HISMITH",
+              "HISMITH*",
               "Wildolo",
               "\u0007HISMITH"
             ],
@@ -4958,6 +5087,7 @@
               "HPB-297",
               "HPB-376-1",
               "JXT001",
+              "HPB-134",
               "HPB-DDT003",
               "HPB-391",
               "HPB-472",
@@ -5107,7 +5237,7 @@
           "name": "Honey Play Box Anello"
         },
         {
-          "id": "0a9c43fb-2d58-4af9-aef2-60f48c6e7707",
+          "id": "c5d67364-0030-4112-b522-68bdfcc16572",
           "identifier": [
             "HBP-JXT001"
           ],
@@ -5218,7 +5348,7 @@
         {
           "features": [
             {
-              "id": "7b6fdb3a-578e-4af8-aa5f-fa6b0cc38b46",
+              "id": "de8ceff0-6b75-4a5a-b6f0-20a7020e454e",
               "index": 0,
               "output": {
                 "vibrate": {
@@ -5230,7 +5360,7 @@
               }
             },
             {
-              "id": "76647712-0a86-4391-9812-c5a2c4717264",
+              "id": "916b4771-24c6-4d2e-9d58-4433484a6abc",
               "index": 1,
               "output": {
                 "vibrate": {
@@ -5243,7 +5373,7 @@
             },
             {
               "description": "Battery Level",
-              "id": "372549a4-2665-4bc8-9aac-f5f993f96208",
+              "id": "327718a9-5a7e-4222-8c92-e32331e0c364",
               "index": 2,
               "input": {
                 "battery": {
@@ -5260,7 +5390,7 @@
               }
             }
           ],
-          "id": "aa161c35-4074-441d-8277-d56cf56f3610",
+          "id": "cbc1cae7-516b-44a6-95fc-383d290c8e04",
           "identifier": [
             "HPB-393-1"
           ],
@@ -5572,7 +5702,8 @@
           ],
           "id": "58253ea4-01b9-4b00-a6cd-b92264f34eb2",
           "identifier": [
-            "JXT001"
+            "JXT001",
+            "HPB-134"
           ],
           "name": "Honey Play Box Vibrosa Mini"
         },
@@ -6348,7 +6479,13 @@
               "J-Prax",
               "J-Poptint",
               "J-Tauros",
-              "J-Daquan"
+              "J-Daquan",
+              "J-Eudora",
+              "J-Pelor",
+              "J-VEGAR",
+              "J-Ping",
+              "J-Paean",
+              "J-Mega"
             ],
             "services": {
               "0000ffa0-0000-1000-8000-00805f9b34fb": {
@@ -7439,7 +7576,7 @@
             },
             {
               "description": "Heater",
-              "id": "de6a3c95-b7b8-427e-9775-7c9fd612631f",
+              "id": "9767651b-a5e6-4767-b9e1-912f18a71bdc",
               "index": 6,
               "output": {
                 "temperature": {
@@ -11105,6 +11242,216 @@
             "J-Daquan"
           ],
           "name": "JoyHub Daquan"
+        },
+        {
+          "id": "ed0545f9-c80e-4fbf-878f-afe6cb0f1c06",
+          "identifier": [
+            "J-Eudora"
+          ],
+          "name": "JoyHub Eudora"
+        },
+        {
+          "features": [
+            {
+              "id": "bfdb533a-f30d-4d4f-ae1d-d52f943c56e8",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "7f838789-9219-4bfd-809a-84e39c5505c5",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "32bdb5c1-ff98-43cf-8c18-b2d5e7b891ee",
+          "identifier": [
+            "J-Pelor"
+          ],
+          "name": "JoyHub Pelor"
+        },
+        {
+          "features": [
+            {
+              "description": "Insertable Handle Vibrator",
+              "id": "10bffc00-06b8-41b9-ab1a-d53e463179f6",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Wand Head Vibrator",
+              "id": "4986c4ff-1a79-49a0-a713-60719aafff50",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "3c6b6bc0-dbd3-4667-93ab-9a84e38cf266",
+          "identifier": [
+            "J-VEGAR"
+          ],
+          "name": "JoyHub Vegar"
+        },
+        {
+          "features": [
+            {
+              "id": "afc2dd16-2fb7-4b38-b148-73e444da4bb3",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "cd664b76-8001-4c2f-bd09-290940f2f8b3",
+              "index": 1,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "6649085d-6397-45ef-ac69-71f6cc7468c2",
+              "index": 2,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "7804b8aa-1912-4a66-ad2f-d40e6e4989fe",
+              "index": 6,
+              "output": {
+                "temperature": {
+                  "value": [
+                    0,
+                    1
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "8dce2c37-d04d-47f1-aa35-3ff129e65f67",
+          "identifier": [
+            "J-Ping"
+          ],
+          "name": "JoyHub Ping"
+        },
+        {
+          "features": [
+            {
+              "id": "e1549320-4427-48e1-a051-565d4472d33c",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "f3a5ed1a-498b-4ffd-ab1e-b40fb276b83e",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "91643146-c411-4df6-a89c-c8a952bc6df1",
+              "index": 2,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "e5519fb4-7f68-4c5c-8897-8af4772bcccf",
+          "identifier": [
+            "J-Paean"
+          ],
+          "name": "JoyHub Paean"
+        },
+        {
+          "features": [
+            {
+              "id": "68ba6b4c-575c-4862-9391-9bf274b69eac",
+              "index": 0,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "de36d8fa-60a5-4478-b635-941fd32da6a8",
+              "index": 5,
+              "output": {
+                "constrict": {
+                  "value": [
+                    0,
+                    7
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "16ca48e2-62d1-40be-a251-44a1b0118642",
+          "identifier": [
+            "J-Mega"
+          ],
+          "name": "JoyHub Mega"
         }
       ],
       "defaults": {
@@ -11349,11 +11696,13 @@
           "btle": {
             "names": [
               "ProWand",
-              "Luxus"
+              "Luxus",
+              "Julio"
             ],
             "services": {
               "00001400-0000-1000-8000-00805f9b34fb": {
-                "tx": "00001401-0000-1000-8000-00805f9b34fb"
+                "tx": "00001401-0000-1000-8000-00805f9b34fb",
+                "txmode": "00001402-0000-1000-8000-00805f9b34fb"
               },
               "0000180f-0000-1000-8000-00805f9b34fb": {
                 "rxblebattery": "00002a19-0000-1000-8000-00805f9b34fb"
@@ -11369,6 +11718,57 @@
             "Luxus"
           ],
           "name": "Luxus"
+        },
+        {
+          "features": [
+            {
+              "id": "781a1aa3-1b0a-46c4-afa1-4e1ee77930e4",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "2ff3e6ae-4156-476d-b6a6-e63f415c4195",
+              "index": 1,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    5
+                  ]
+                }
+              }
+            },
+            {
+              "description": "battery Level",
+              "id": "0b51dfbc-424f-4bb7-9087-f9ec490693d0",
+              "index": 2,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "db9295b5-8cf5-481f-b00c-a88e1a8d02ff",
+          "identifier": [
+            "Julio"
+          ],
+          "name": "Kiiroo Julio"
         }
       ],
       "defaults": {
@@ -16971,6 +17371,65 @@
         "name": "Mizz Zee Device"
       }
     },
+    "mononii-skullman": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "MF414A"
+            ],
+            "services": {
+              "0000ffe0-0000-1000-8000-00805f9b34fb": {
+                "rx": "0000ffe2-0000-1000-8000-00805f9b34fb",
+                "tx": "0000ffe1-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "ae70b64d-ece2-4ac1-ab3d-c13674271d31",
+            "index": 0,
+            "output": {
+              "vibrate": {
+                "value": [
+                  0,
+                  10
+                ]
+              }
+            }
+          },
+          {
+            "id": "9771bd76-23bc-4108-81be-f0370eeea453",
+            "index": 1,
+            "output": {
+              "oscillate": {
+                "value": [
+                  0,
+                  2
+                ]
+              }
+            }
+          },
+          {
+            "id": "aa2e5f24-2560-4132-bd61-3998bd251c7e",
+            "index": 2,
+            "output": {
+              "temperature": {
+                "value": [
+                  0,
+                  1
+                ]
+              }
+            }
+          }
+        ],
+        "id": "e7f48792-d792-401e-8093-6a9c47617c77",
+        "name": "Momonii Skull Man"
+      }
+    },
     "monsterpub": {
       "communication": [
         {
@@ -21585,7 +22044,7 @@
           "features": [
             {
               "description": "Wearer Vibrator",
-              "id": "968f7306-6997-4b76-a40f-acbb431d9582",
+              "id": "5bd4f48b-87c9-4e87-9244-9c812bd8595b",
               "index": 0,
               "output": {
                 "oscillate": {
@@ -21598,7 +22057,7 @@
             },
             {
               "description": "Receiver Vibrator",
-              "id": "018009d0-b5bf-4f97-a13d-909d0e74fabc",
+              "id": "c40a3efb-4613-48e2-91b8-e9f8bce5b135",
               "index": 1,
               "output": {
                 "vibrate": {
@@ -21611,7 +22070,7 @@
             },
             {
               "description": "Wearer Clitoral Vibrators",
-              "id": "018009d0-b5bf-4f97-a13d-909d0e74fabc",
+              "id": "c8401d8e-a1ae-4972-a293-9c7d5224c2a1",
               "index": 2,
               "output": {
                 "vibrate": {
@@ -21623,7 +22082,7 @@
               }
             }
           ],
-          "id": "0e1f9fe7-22d9-4afb-9fe5-192b8e5508c3",
+          "id": "5eb158ef-a46f-4d9f-8b1c-c00a0e4d0c91",
           "identifier": [
             "NBQ-B619RX"
           ],
@@ -22652,7 +23111,7 @@
               "oscillate": {
                 "value": [
                   0,
-                  5
+                  255
                 ]
               }
             }
@@ -22676,7 +23135,8 @@
               "QH-SX045A-B",
               "SWK-SX067-B",
               "QH-HX029A-B",
-              "HX013H"
+              "HX013H",
+              "Pulse Lite Neo"
             ],
             "services": {
               "0000ffe0-0000-1000-8000-00805f9b34fb": {
@@ -22692,7 +23152,8 @@
           "id": "5b9918c8-af63-409f-9749-f5e6faf2dca0",
           "identifier": [
             "SWK-SX013A",
-            "HX013H"
+            "HX013H",
+            "Pulse Lite Neo"
           ],
           "name": "Svakom Pulse Lite Neo"
         },
@@ -23061,6 +23522,7 @@
               "118",
               "Viviana",
               "Ella NEO",
+              "Ella Neo",
               "S38A",
               "Vick NEO",
               "Vick Neo",
@@ -23096,7 +23558,8 @@
         {
           "id": "87419e85-5570-41f0-84f2-7f15b138326d",
           "identifier": [
-            "Ella NEO"
+            "Ella NEO",
+            "Ella Neo"
           ],
           "name": "Svakom Ella Neo"
         },
@@ -23959,7 +24422,7 @@
       "defaults": {
         "features": [
           {
-            "id": "ccbbda59-cf58-477e-b1b2-e0897c4bb0ce",
+            "id": "54b93d11-889f-48a6-96c1-ce026e49cee0",
             "index": 0,
             "output": {
               "hw_position_with_duration": {
@@ -23978,6 +24441,49 @@
         "id": "ccbbda59-cf58-477e-b1b2-e0897c4bb0ce",
         "message_gap_ms": 50,
         "name": "The Handy (FW4+)"
+      }
+    },
+    "tingon": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "XiYu"
+            ],
+            "services": {
+              "0000ee01-0000-1000-8000-00805f9b34fb": {
+                "tx": "0000ee02-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "configurations": [
+        {
+          "id": "fbc4014a-a72a-4bc4-bd94-e3692416260a",
+          "identifier": [
+            "XiYu"
+          ],
+          "name": "Tingon"
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "8f39a485-1f3a-4138-a393-f04498df55e3",
+            "index": 0,
+            "output": {
+              "oscillate": {
+                "value": [
+                  0,
+                  10
+                ]
+              }
+            }
+          }
+        ],
+        "id": "3d883278-759f-423f-b81d-00fd6551bc8f",
+        "name": "Tingon Device"
       }
     },
     "tryfun": {
@@ -24059,7 +24565,12 @@
           "btle": {
             "names": [
               "TF-BHPLUS",
-              "TF-ROCK"
+              "TF-BH2PRO",
+              "DK-BH2PRO",
+              "TF-BHSE",
+              "DK-BHSE",
+              "TF-BHMAX",
+              "DK-BHMAX"
             ],
             "services": {
               "0000ffac-0000-1000-8000-00805f9b34fb": {
@@ -24073,23 +24584,80 @@
         {
           "features": [
             {
-              "id": "e27b1f9c-8a34-4d12-b76e-9f8c2a5d176b",
-              "index": 1,
+              "id": "a7ea7ee3-f4dd-445a-8988-6f42f2787d28",
+              "index": 0,
               "output": {
                 "vibrate": {
                   "value": [
                     0,
-                    50
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "id": "d45f9bc0-de4f-4be4-8e45-7d0883ad74ee",
+              "index": 1,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    100
                   ]
                 }
               }
             }
           ],
-          "id": "d2e5f7a9-1b3c-4680-bf5d-7c9a2e4f6d8b",
+          "id": "560470d3-6a19-41ac-91f9-9a39b864a2ec",
           "identifier": [
-            "TF-ROCK"
+            "TF-BH2PRO",
+            "DK-BH2PRO"
           ],
-          "name": "TryFun Rock"
+          "name": "TryFun Black Hole 2 Pro"
+        },
+        {
+          "features": [
+            {
+              "id": "471e5592-0497-493b-81a2-844a44300d50",
+              "index": 0,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "e684144e-7968-45dc-a5a2-c7bb1e797aaf",
+          "identifier": [
+            "TF-BHSE",
+            "DK-BHSE"
+          ],
+          "name": "TryFun BH SE"
+        },
+        {
+          "features": [
+            {
+              "id": "b0803d6d-1862-4aad-93ce-8e7a1b31dbf1",
+              "index": 0,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "8b18a0c4-640b-4950-8264-fa2c1b3b5aba",
+          "identifier": [
+            "TF-BHMAX",
+            "DK-BHMAX"
+          ],
+          "name": "TryFun BH Max"
         }
       ],
       "defaults": {
@@ -24128,7 +24696,9 @@
         {
           "btle": {
             "names": [
-              "TF-META2"
+              "TF-META2",
+              "TF-META2SE",
+              "DK-META2SE"
             ],
             "services": {
               "0000ffac-0000-1000-8000-00805f9b34fb": {
@@ -24136,6 +24706,42 @@
               }
             }
           }
+        }
+      ],
+      "configurations": [
+        {
+          "features": [
+            {
+              "id": "958795d8-7c18-4318-aeae-0264677c6cdf",
+              "index": 0,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "id": "edee0242-c1ec-4280-a280-a93fe631c72a",
+              "index": 1,
+              "output": {
+                "rotate": {
+                  "value": [
+                    -100,
+                    100
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "0d268453-cb8e-48be-8d2c-7db080c6b54c",
+          "identifier": [
+            "TF-META2SE",
+            "DK-META2SE"
+          ],
+          "name": "TryFun Meta 2 SE"
         }
       ],
       "defaults": {
@@ -24179,6 +24785,53 @@
         ],
         "id": "6b45e5f8-5b23-4c1d-a478-43c17a54cae3",
         "name": "TryFun Meta 2"
+      }
+    },
+    "tryfun-rock": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "TF-ROCK",
+              "DK-ROCK"
+            ],
+            "services": {
+              "0000ffac-0000-1000-8000-00805f9b34fb": {
+                "tx": "0000ffb7-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "e27b1f9c-8a34-4d12-b76e-9f8c2a5d176b",
+            "index": 0,
+            "output": {
+              "vibrate": {
+                "value": [
+                  0,
+                  50
+                ]
+              }
+            }
+          },
+          {
+            "id": "2fc2446f-d292-493f-8596-573d687ccd23",
+            "index": 1,
+            "output": {
+              "temperature": {
+                "value": [
+                  0,
+                  1
+                ]
+              }
+            }
+          }
+        ],
+        "id": "d2e5f7a9-1b3c-4680-bf5d-7c9a2e4f6d8b",
+        "name": "TryFun Rock"
       }
     },
     "twerkingbutt": {
@@ -24346,7 +24999,7 @@
             }
           }
         ],
-        "id": "45648a20-cb18-43a0-9d6c-8bc4ed63ef63",
+        "id": "e3caf53d-f0e5-4fea-b494-70725029a694",
         "name": "Umove Device"
       }
     },
@@ -24530,7 +25183,7 @@
         {
           "features": [
             {
-              "id": "343a8e18-b76c-4482-b048-32d762bf87c9",
+              "id": "8db78df3-92c1-4e59-b599-a399a6493bd5",
               "index": 0,
               "output": {
                 "vibrate": {
@@ -24551,7 +25204,7 @@
         {
           "features": [
             {
-              "id": "343a8e18-b76c-4482-b048-32d762bf87c9",
+              "id": "9281fae8-f8e4-4b9f-b452-b01e67c6e3a2",
               "index": 0,
               "output": {
                 "vibrate": {
@@ -24594,7 +25247,7 @@
       "defaults": {
         "features": [
           {
-            "id": "343a8e18-b76c-4482-b048-32d762bf87c9",
+            "id": "49c667c8-b301-4643-91fd-fee957615121",
             "index": 0,
             "output": {
               "vibrate": {
@@ -24606,7 +25259,7 @@
             }
           },
           {
-            "id": "d92a031e-bd0d-4815-a0bd-6c59566dcce2",
+            "id": "b0558fcc-2789-4641-ba23-eb86d8c0fb17",
             "index": 1,
             "output": {
               "vibrate": {
@@ -24618,7 +25271,7 @@
             }
           }
         ],
-        "id": "a44eef0e-b412-44d0-9545-a4b7b0298514",
+        "id": "797b5b8d-685a-4b92-b816-5979e83c4f71",
         "name": "Vibio Device"
       }
     },
@@ -25443,6 +26096,24 @@
                   "value": [
                     0,
                     22
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Battery Level",
+              "id": "96b6dfbe-7e96-44e4-ada8-db40b3865465",
+              "index": 1,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
                   ]
                 }
               }
