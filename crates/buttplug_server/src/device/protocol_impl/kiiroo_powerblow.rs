@@ -26,7 +26,7 @@ generic_protocol_setup!(KiirooPowerBlow, "kiiroo-powerblow");
 pub struct KiirooPowerBlow {}
 
 impl ProtocolHandler for KiirooPowerBlow {
-  // PowerBlow R1 / Xontrol C2.
+  // PowerBlow R1.
   //
   // Both motor commands are 2 bytes [intensity, time]: byte 0 is suction
   // intensity (1..=255, linear in percent of the device maximum), byte 1 is a
@@ -38,8 +38,17 @@ impl ProtocolHandler for KiirooPowerBlow {
   // A constrict level of 0 releases (suction off, then a solenoid pulse, as
   // field-tested in https://github.com/LynxZizzle/Intiface-Central-PowerBlow-Support),
   // which also covers StopDeviceCmd, as the generic command manager resets
-  // outputs to the minimum value. Any other level sucks at that level for the
-  // longest single command, so no re-pump timer is needed.
+  // outputs to the minimum value. Any other level runs the pump at that level
+  // for the longest single command (0xff). Suction is documented to hold after
+  // that, so no re-pump timer is sent.
+  //
+  // Not yet verified on hardware:
+  // - the official app re-writes suction on a 2 s cycle while controlling;
+  //   whether a single write is enough to keep suction held is untested.
+  // - the release write's time byte (0xff) may keep the valve open for up to
+  //   12.75 s, so suction requested soon after a release may not build.
+  // - the app caps intensity at 80% of the device maximum by default; this
+  //   handler exposes the full range.
   fn handle_output_constrict_cmd(
     &self,
     _feature_index: u32,
@@ -75,32 +84,5 @@ impl ProtocolHandler for KiirooPowerBlow {
         .into(),
       ])
     }
-  }
-
-  // One-off timed suction event, exposed as a Position w/ Duration output:
-  // position maps directly to the intensity byte, duration to the time byte
-  // (round(ms / 50), clamped 1..=255, as the official app encodes it). This
-  // gives clients the one-off pressure-event primitive discussed in #578 that
-  // a constant Constrict level cannot express. Approach credited to an
-  // anonymous developer whose earlier (unsupported) implementation used the
-  // same position-plus-duration mapping.
-  fn handle_hw_position_with_duration_cmd(
-    &self,
-    _feature_index: u32,
-    _feature_id: Uuid,
-    position: u32,
-    duration: u32,
-  ) -> Result<Vec<HardwareCommand>, ButtplugDeviceError> {
-    let position = position.min(255) as u8;
-    let time = ((duration + 25) / 50).clamp(1, 255) as u8;
-    Ok(vec![
-      HardwareWriteCmd::new(
-        &[KIIROO_POWERBLOW_PROTOCOL_UUID],
-        Endpoint::Tx,
-        vec![position, time],
-        true,
-      )
-      .into(),
-    ])
   }
 }
