@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 127
+    "minor": 128
   },
   "protocols": {
     "activejoy": {
@@ -17578,8 +17578,12 @@
       "communication": [
         {
           "btle": {
+            "advertised_services": [
+              "0000d34e-0000-1000-8000-00805f9b34fb"
+            ],
             "names": [
-              "XHTKJ"
+              "XHTKJ",
+              "MIZZZEE LWGS"
             ],
             "services": {
               "0000ff10-0000-1000-8000-00805f9b34fb": {
