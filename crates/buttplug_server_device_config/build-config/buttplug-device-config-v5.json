@@ -6582,7 +6582,8 @@
               "J-VEGAR",
               "J-Ping",
               "J-Paean",
-              "J-Mega"
+              "J-Mega",
+              "J-Pyrra"
             ],
             "services": {
               "0000ffa0-0000-1000-8000-00805f9b34fb": {
@@ -11549,6 +11550,53 @@
             "J-Mega"
           ],
           "name": "JoyHub Mega"
+        },
+        {
+          "features": [
+            {
+              "description": "Internal vibrator",
+              "id": "99949d0b-40e1-4ea5-9081-e68deae0c95e",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Perineum  vibrator",
+              "id": "037ca7be-a6ca-41fb-8e50-2c82849f393d",
+              "index": 1,
+              "output": {
+                "constrict": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "5140e63b-5c2e-4aea-aec8-c4cec4df837b",
+              "index": 2,
+              "output": {
+                "rotate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "0f43d354-cff0-40f6-a73c-de1682c873f8",
+          "identifier": [
+            "J-Pyrra"
+          ],
+          "name": "JoyHub Pyrra"
         }
       ],
       "defaults": {
@@ -12991,7 +13039,8 @@
             "names": [
               "KEON WIFI",
               "Keon Wifi",
-              "KEON2"
+              "KEON2",
+              "Wild Life Limited Edition"
             ],
             "services": {
               "00001400-0000-1000-8000-00805f9b34fb": {
@@ -13090,7 +13139,8 @@
           ],
           "id": "23940e92-ddd2-42b4-a589-744c0d14f04b",
           "identifier": [
-            "KEON2"
+            "KEON2",
+            "Wild Life Limited Edition"
           ],
           "name": "Kiiroo Keon 2"
         }
@@ -17555,6 +17605,74 @@
           }
         ],
         "id": "4d54f81c-e31f-469a-a17a-ea1d4058a037",
+        "name": "Mizz Zee Device"
+      }
+    },
+    "mizzzee-v4": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "XM_B60"
+            ],
+            "services": {
+              "0000fff0-0000-1000-8000-00805f9b34fb": {
+                "tx": "0000fff2-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "ffec0aa6-ac83-469f-a0af-aea6a7c907ec",
+            "index": 0,
+            "output": {
+              "vibrate": {
+                "value": [
+                  0,
+                  12
+                ]
+              }
+            }
+          }
+        ],
+        "id": "0fcb78a6-be9f-41b4-9871-b1f95fb59b77",
+        "name": "Mizz Zee Device"
+      }
+    },
+    "mizzzee-v5": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "ANKNI QTB-Z"
+            ],
+            "services": {
+              "0000dddd-0000-1000-8000-00805f9b34fb": {
+                "tx": "0000ddd1-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "1597d2be-ee81-41cd-9ce5-e9fe461fb0f2",
+            "index": 0,
+            "output": {
+              "vibrate": {
+                "value": [
+                  0,
+                  40
+                ]
+              }
+            }
+          }
+        ],
+        "id": "40e52296-dee4-4942-b027-1d37b118e231",
         "name": "Mizz Zee Device"
       }
     },
@@ -22544,7 +22662,8 @@
           "btle": {
             "names": [
               "A06K01C",
-              "A14M01C"
+              "A14M01C",
+              "LLYS091"
             ],
             "services": {
               "0000ffaa-0000-1000-8000-00805f9b34fb": {
@@ -22607,6 +22726,51 @@
             "A14M01C"
           ],
           "name": "Sexverse Sirius"
+        },
+        {
+          "features": [
+            {
+              "id": "cfa83107-847e-46be-81e3-ad6e4cc52c80",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "id": "45ebe22f-f28c-46de-8b46-639b5cf4f7dd",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "id": "1667d8bc-2c6c-44c1-99d1-bf5d74adbde3",
+              "index": 2,
+              "output": {
+                "rotate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "2787b026-0f39-43bc-be9d-1773ea717156",
+          "identifier": [
+            "LLYS091"
+          ],
+          "name": "AAV Peristaltic Prostate Stimulator"
         }
       ],
       "defaults": {
