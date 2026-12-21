@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 92
+    "minor": 126
   },
   "protocols": {
     "activejoy": {
@@ -1737,6 +1737,7 @@
               "SN80",
               "BGCD",
               "AK71",
+              "BGBE",
               "TFG1",
               "GK27",
               "GX27",
@@ -4178,6 +4179,58 @@
             "AK71"
           ],
           "name": "Adorime Anal Vibrator 2"
+        },
+        {
+          "features": [
+            {
+              "id": "9d2bbaf3-4eb7-4e8f-9316-5d64af94ff50",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Wiggle",
+              "id": "b52b9f73-c318-43f7-a0a8-376bc8fc2397",
+              "index": 1,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Battery Level",
+              "id": "032dbdfe-a853-47be-831f-981f87bf3296",
+              "index": 2,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "4f8a15e4-8529-4fd4-ab63-bc0bb04a5482",
+          "identifier": [
+            "BGBE"
+          ],
+          "name": "Secret Lover Bill"
         },
         {
           "features": [
