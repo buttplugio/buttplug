@@ -23,9 +23,48 @@ configurations:
   name: Utimi Prostate Massager
   id: d4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f80
 - identifier:
-  - Utimi000040
+    - Utimi000040
   name: Utimi KnotVibe ThrustMaster
   id: 4a418af2-74c6-4b98-9a21-80690aae4cec
+- identifier:
+    - Utimi000070
+  name: Utimi Vibrating Chastity Cage
+  features:
+    - id: d64ca008-6242-45f3-9611-b47fea692653
+      output:
+        vibrate:
+          value:
+            - 0
+            - 255
+      index: 0
+  id: bca6e19c-86c6-489d-9bbd-f1098fbcc143
+- identifier:
+    - Utimi000030
+  name: Utimi Inflatable Prostage Massager
+  features:
+    - id: d3587b56-cf84-41dc-b9f4-08b5878c717b
+      output:
+        vibrate:
+          value:
+            - 0
+            - 255
+      index: 0
+    - id: 278f620a-07bd-4792-986c-08513bd82e40
+      output:
+        vibrate:
+          value:
+            - 0
+            - 255
+      index: 1
+#    Inflation is time based... Not sure how to support this via levels
+#    - id: 540500a1-d9b4-4d28-878c-b862c87c60a2
+#      output:
+#        inflate:
+#          value:
+#            - 0
+#            - 255
+#      index: 1
+  id: cc67796b-d96d-45ce-bd5d-93e1aa8ce8d4
 communication:
 - btle:
     names:

@@ -29,7 +29,9 @@ use super::super::{
   DeviceTestCase,
   TestClientCommand,
   TestCommand,
+  assert_hardware_command_eq,
   filter_commands,
+  with_yaml_location,
 };
 use futures::StreamExt;
 use log::*;
@@ -179,20 +181,114 @@ pub async fn run_test_case(
 ) {
   let mut event_stream = client.event_stream();
 
-  client
-    .start_scanning()
-    .await
-    .expect("Scanning should work.");
+  with_yaml_location(&test_case.source, test_case.source.devices_line, async {
+    client
+      .start_scanning()
+      .await
+      .expect("Scanning should work.");
+  })
+  .await;
 
   if let Some(device_init) = &test_case.device_init {
     // Parse send message into client calls, receives into response checks
-    for command in filter_commands(device_init, 1) {
+    for (command, yaml_line) in filter_commands(device_init, 1, &test_case.source.device_init_lines)
+    {
+      with_yaml_location(&test_case.source, yaml_line, async {
+        match command {
+          TestCommand::Messages {
+            device_index: _,
+            messages: _,
+          } => {
+            panic!("Shouldn't have messages during initialization");
+          }
+          TestCommand::Commands {
+            device_index,
+            commands,
+          } => {
+            let device_receiver = &mut device_channels[*device_index as usize].receiver;
+            for command in commands {
+              tokio::select! {
+                _ = tokio::time::sleep(Duration::from_millis(500)) => {
+                  panic!("Timeout while waiting for device init output!")
+                }
+                event = device_receiver.recv() => {
+                  info!("Got event {:?}", event);
+                  if let Some(command_event) = event {
+                    assert_hardware_command_eq(command, &command_event);
+                  } else {
+                    panic!("Should not drop device command receiver");
+                  }
+                }
+              }
+            }
+          }
+          TestCommand::Events {
+            device_index,
+            events,
+          } => {
+            let device_sender = &device_channels[*device_index as usize].sender;
+            for event in events {
+              device_sender.send(event.clone()).await.unwrap();
+            }
+          }
+          TestCommand::VersionGated { .. } => {
+            unreachable!("filter_commands should not yield VersionGated")
+          }
+        }
+      })
+      .await;
+    }
+  }
+
+  // Scan for devices, wait 'til we get all of the ones we're expecting. Also check names at this
+  // point.
+  with_yaml_location(&test_case.source, test_case.source.devices_line, async {
+    loop {
+      tokio::select! {
+        _ = tokio::time::sleep(Duration::from_millis(300)) => {
+          panic!("Timeout while waiting for device scan return!")
+        }
+        event = event_stream.next() => {
+          if let Some(ButtplugClientEvent::DeviceAdded(device_added)) = event {
+            // Compare expected device name
+            if let Some(expected_name) = &test_case.devices[device_added.index() as usize].expected_name {
+              assert_eq!(*expected_name, *device_added.name());
+            }
+            /*
+            if let Some(expected_name) = &test_case.devices[device_added.index() as usize].expected_display_name {
+              assert_eq!(*expected_name, *device_added.display_name());
+            }
+            */
+            if client.devices().len() == test_case.devices.len() {
+              break;
+            }
+          } else if event.is_none() {
+            panic!("Should not have dropped event stream!");
+          } else {
+            debug!("Ignoring client message while waiting for devices: {:?}", event);
+          }
+        }
+      }
+    }
+  })
+  .await;
+
+  // Parse send message into client calls, receives into response checks
+  for (command, yaml_line) in filter_commands(
+    &test_case.device_commands,
+    1,
+    &test_case.source.device_commands_lines,
+  ) {
+    with_yaml_location(&test_case.source, yaml_line, async {
       match command {
         TestCommand::Messages {
-          device_index: _,
-          messages: _,
+          device_index,
+          messages,
         } => {
-          panic!("Shouldn't have messages during initialization");
+          let device = &client.devices()[*device_index as usize];
+          for message in messages {
+            run_test_client_command(message, device).await;
+          }
         }
         TestCommand::Commands {
           device_index,
@@ -202,12 +298,11 @@ pub async fn run_test_case(
           for command in commands {
             tokio::select! {
               _ = tokio::time::sleep(Duration::from_millis(500)) => {
-                panic!("Timeout while waiting for device init output!")
+                panic!("Timeout while waiting for device command output!")
               }
               event = device_receiver.recv() => {
-                info!("Got event {:?}", event);
                 if let Some(command_event) = event {
-                  assert_eq!(command_event, *command);
+                  assert_hardware_command_eq(command, &command_event);
                 } else {
                   panic!("Should not drop device command receiver");
                 }
@@ -228,83 +323,7 @@ pub async fn run_test_case(
           unreachable!("filter_commands should not yield VersionGated")
         }
       }
-    }
-  }
-
-  // Scan for devices, wait 'til we get all of the ones we're expecting. Also check names at this
-  // point.
-  loop {
-    tokio::select! {
-      _ = tokio::time::sleep(Duration::from_millis(300)) => {
-        panic!("Timeout while waiting for device scan return!")
-      }
-      event = event_stream.next() => {
-        if let Some(ButtplugClientEvent::DeviceAdded(device_added)) = event {
-          // Compare expected device name
-          if let Some(expected_name) = &test_case.devices[device_added.index() as usize].expected_name {
-            assert_eq!(*expected_name, *device_added.name());
-          }
-          /*
-          if let Some(expected_name) = &test_case.devices[device_added.index() as usize].expected_display_name {
-            assert_eq!(*expected_name, *device_added.display_name());
-          }
-          */
-          if client.devices().len() == test_case.devices.len() {
-            break;
-          }
-        } else if event.is_none() {
-          panic!("Should not have dropped event stream!");
-        } else {
-          debug!("Ignoring client message while waiting for devices: {:?}", event);
-        }
-      }
-    }
-  }
-
-  // Parse send message into client calls, receives into response checks
-  for command in filter_commands(&test_case.device_commands, 1) {
-    match command {
-      TestCommand::Messages {
-        device_index,
-        messages,
-      } => {
-        let device = &client.devices()[*device_index as usize];
-        for message in messages {
-          run_test_client_command(message, device).await;
-        }
-      }
-      TestCommand::Commands {
-        device_index,
-        commands,
-      } => {
-        let device_receiver = &mut device_channels[*device_index as usize].receiver;
-        for command in commands {
-          tokio::select! {
-            _ = tokio::time::sleep(Duration::from_millis(500)) => {
-              panic!("Timeout while waiting for device command output!")
-            }
-            event = device_receiver.recv() => {
-              if let Some(command_event) = event {
-                assert_eq!(command_event, *command);
-              } else {
-                panic!("Should not drop device command receiver");
-              }
-            }
-          }
-        }
-      }
-      TestCommand::Events {
-        device_index,
-        events,
-      } => {
-        let device_sender = &device_channels[*device_index as usize].sender;
-        for event in events {
-          device_sender.send(event.clone()).await.unwrap();
-        }
-      }
-      TestCommand::VersionGated { .. } => {
-        unreachable!("filter_commands should not yield VersionGated")
-      }
-    }
+    })
+    .await;
   }
 }

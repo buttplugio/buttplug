@@ -32,6 +32,7 @@ configurations:
     id: 62ba81c4-0ada-41be-b49d-d53426cdc277
   - identifier:
       - KEON2
+      - Wild Life Limited Edition
     name: Kiiroo Keon 2
     features:
       - id: b7bd2527-b0a5-465f-98d9-f6b55aa9645b
@@ -61,6 +62,7 @@ communication:
     - KEON WIFI
     - Keon Wifi
     - KEON2
+    - Wild Life Limited Edition
     services:
       '00001900-0000-1000-8000-00805f9b34fb':
         tx: '00001800-0000-1000-8000-00805f9b34fb'

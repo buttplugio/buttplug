@@ -1,0 +1,171 @@
+# VibesOnly protocol test — dual-motor vibe (Rayna Vibe)
+# Tests auth handshake during identify(), then post-auth: dual vibrate, stop, battery.
+devices:
+  - identifier:
+      name: "Rayna Vibe"
+    expected_name: "Vibes Only Rayna"
+device_init:
+  # VibesOnly's identify() calls subscribe() and write_value(Auth:ABCD1234;)
+  # during scanning. We handle its echoes and provide the challenge flow.
+  - !Commands
+      device_index: 0
+      commands:
+        # Echo of VibesOnly's identify() subscribe()
+        - !Subscribe
+            endpoint: rx
+        # Echo of VibesOnly's identify() write_value(Auth:ABCD1234;)
+        - !Write
+            endpoint: tx
+            data: [
+              0x18, 0xaa, 0x4a, 0xa1, 0x45, 0x9c, 0x18, 0x34,
+              0xe3, 0xf1, 0x10, 0x1d, 0x94, 0x12, 0x3e, 0x09,
+            ]
+            write_with_response: false
+  # VibesOnly's identify() is now waiting for a challenge notification
+  - !Events
+      device_index: 0
+      events:
+        - !Notifications
+            - endpoint: rx
+              data: [
+                0xea, 0xbe, 0xe5, 0x8e, 0x30, 0x3f, 0x30, 0xba,
+                0xe3, 0x03, 0xe9, 0x6e, 0xe6, 0x95, 0x1b, 0xf9,
+              ]
+  # VibesOnly's identify() sends Auth:b0a10855; response
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [
+              0xe6, 0x91, 0xf0, 0x97, 0x29, 0xc4, 0xb7, 0xed,
+              0xc7, 0x5e, 0x5c, 0x89, 0x50, 0x1e, 0xb6, 0x94,
+            ]
+            write_with_response: false
+  # VibesOnly's identify() is waiting for OK;
+  - !Events
+      device_index: 0
+      events:
+        - !Notifications
+            - endpoint: rx
+              data: [
+                0x5c, 0x8b, 0x87, 0x5c, 0xd6, 0xca, 0x10, 0x8b,
+                0xb5, 0x7f, 0x25, 0x38, 0x07, 0x18, 0x7c, 0xa2,
+              ]
+device_commands:
+  # --- Dual vibrate 50% / 25% -> two Write echoes: MtInt:5000; then MtInt:5025; ---
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 0
+            Speed: 0.5
+          - Index: 1
+            Speed: 0.25
+  - !Commands
+      device_index: 0
+      commands:
+        # First motor (index 0) triggers MtInt:5000; (motor 1 still at 0)
+        - !Write
+            endpoint: tx
+            data: [
+              0x0f, 0x55, 0xd9, 0x9a, 0x71, 0x71, 0xf9, 0xb1,
+              0xac, 0x63, 0xea, 0x2b, 0x41, 0x23, 0xdb, 0x6c,
+            ]
+            write_with_response: false
+        # Second motor (index 1) triggers MtInt:5025; (motor 0 was 50)
+        - !Write
+            endpoint: tx
+            data: [
+              0xa8, 0x27, 0xac, 0x5c, 0x39, 0x41, 0xe1, 0xba,
+              0x41, 0xc0, 0x1d, 0x92, 0x0e, 0xd9, 0x5a, 0xbe,
+            ]
+            write_with_response: false
+  # --- Change motor 0 to 75%, motor 1 stays 25% -> MtInt:7525; ---
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 0
+            Speed: 0.75
+          - Index: 1
+            Speed: 0.25
+  - !Commands
+      device_index: 0
+      commands:
+        # First motor (index 0) triggers MtInt:7525; (motor 1 was 25)
+        - !Write
+            endpoint: tx
+            data: [
+              0x04, 0xf0, 0xe8, 0xa1, 0x32, 0x0c, 0xcd, 0x3c,
+              0xbd, 0x35, 0xed, 0x23, 0x6c, 0x46, 0x56, 0x7e,
+            ]
+            write_with_response: false
+  # --- Stop motor 1 (motor 0 stays at 75) -> VibesOnly sends Stop1; for speed==0 ---
+  - !Messages
+      device_index: 0
+      messages:
+        - !Vibrate
+          - Index: 1
+            Speed: 0.0
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [
+              0xe3, 0x5d, 0xda, 0xee, 0xd0, 0x6d, 0xc0, 0x2f,
+              0x0d, 0x9b, 0x79, 0x86, 0x37, 0x81, 0xc3, 0x0f,
+            ]
+            write_with_response: false
+  # --- Stop all -> Stop0; + Stop1; ---
+  - !Messages
+      device_index: 0
+      messages:
+        - !Stop
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [
+              0x0d, 0x6b, 0x82, 0x86, 0x55, 0xfd, 0x1f, 0xa7,
+              0xea, 0xeb, 0x0a, 0xa7, 0xed, 0x3e, 0x30, 0xa0,
+            ]
+            write_with_response: false
+        - !Write
+            endpoint: tx
+            data: [
+              0x7d, 0x5e, 0x4e, 0x17, 0x63, 0xc9, 0xf0, 0x6b,
+              0x35, 0x0a, 0x54, 0x2c, 0xce, 0xd3, 0xab, 0x1c,
+            ]
+            write_with_response: false
+  # --- Battery query -> Battery; ---
+  - !Messages
+    device_index: 0
+    messages:
+      - !Battery
+        expected_power: 50.0
+        run_async: true
+  - !Commands
+    device_index: 0
+    commands:
+      - !Subscribe
+        endpoint: rx
+      - !Write
+        endpoint: tx
+        data: [
+          0x0b, 0xfc, 0x2d, 0x3e, 0x6f, 0x4a, 0xe2, 0x5c,
+          0x3d, 0xe1, 0xab, 0x0c, 0xe6, 0x41, 0xe1, 0xd0,
+        ]
+        write_with_response: false
+  - !Events
+    device_index: 0
+    events:
+      # Device sends battery level "50;" (AES-encrypted)
+      - !Notifications
+        - endpoint: rx
+          data: [
+            0xcd, 0x24, 0xe8, 0xb7, 0x65, 0xe0, 0x4b, 0x73,
+            0xa2, 0xdb, 0x82, 0x47, 0x89, 0x7b, 0xfe, 0x5e,
+          ]

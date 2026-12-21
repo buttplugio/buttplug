@@ -48,11 +48,38 @@ configurations:
               - 100
         index: 2
     id: 7c6f7087-9d02-43e6-9b53-1b149d915893
+  - identifier:
+      - LLYS091
+    name: AAV Peristaltic Prostate Stimulator
+    features:
+      - id: cfa83107-847e-46be-81e3-ad6e4cc52c80
+        output:
+          vibrate:
+            value:
+              - 0
+              - 100
+        index: 0
+      - id: 45ebe22f-f28c-46de-8b46-639b5cf4f7dd
+        output:
+          vibrate:
+            value:
+              - 0
+              - 100
+        index: 1
+      - id: 1667d8bc-2c6c-44c1-99d1-bf5d74adbde3
+        output:
+          rotate:
+            value:
+              - 0
+              - 100
+        index: 2
+    id: 2787b026-0f39-43bc-be9d-1773ea717156
 communication:
 - btle:
     names:
     - A06K01C
     - A14M01C
+    - LLYS091
     services:
       0000ffaa-0000-1000-8000-00805f9b34fb:
         tx: 0000aa02-0000-1000-8000-00805f9b34fb

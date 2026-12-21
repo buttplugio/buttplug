@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 86
+    "minor": 128
   },
   "protocols": {
     "activejoy": {
@@ -315,6 +315,50 @@
         ],
         "id": "9a26d86b-afd3-4413-ad72-faddf14b7f03",
         "name": "Roselex Device"
+      }
+    },
+    "arcwave": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "Orbit"
+            ],
+            "services": {
+              "f000bb03-0451-4000-b000-000000000000": {
+                "tx": "f000c000-0451-4000-b000-000000000000"
+              }
+            }
+          }
+        }
+      ],
+      "configurations": [
+        {
+          "features": [
+            {
+              "id": "1a8194cd-19a0-4a21-b235-58b86e8d7f1e",
+              "index": 0,
+              "output": {
+                "rotate": {
+                  "value": [
+                    -30,
+                    30
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "44410e84-1d2a-42e5-b3d5-85152869360f",
+          "identifier": [
+            "Orbit"
+          ],
+          "name": "Arcwave Orbit"
+        }
+      ],
+      "defaults": {
+        "features": [],
+        "id": "6f7f87ce-1109-4023-9083-57487a40561a",
+        "name": "Arcwave Device"
       }
     },
     "bananasome": {
@@ -1693,6 +1737,7 @@
               "SN80",
               "BGCD",
               "AK71",
+              "BGBE",
               "TFG1",
               "GK27",
               "GX27",
@@ -4138,6 +4183,58 @@
         {
           "features": [
             {
+              "id": "9d2bbaf3-4eb7-4e8f-9316-5d64af94ff50",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Wiggle",
+              "id": "b52b9f73-c318-43f7-a0a8-376bc8fc2397",
+              "index": 1,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Battery Level",
+              "id": "032dbdfe-a853-47be-831f-981f87bf3296",
+              "index": 2,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "4f8a15e4-8529-4fd4-ab63-bc0bb04a5482",
+          "identifier": [
+            "BGBE"
+          ],
+          "name": "Secret Lover Bill"
+        },
+        {
+          "features": [
+            {
               "description": "Vibrate",
               "id": "ed25baca-3647-489d-96a8-9cf528dfbe34",
               "index": 0,
@@ -6485,7 +6582,8 @@
               "J-VEGAR",
               "J-Ping",
               "J-Paean",
-              "J-Mega"
+              "J-Mega",
+              "J-Pyrra"
             ],
             "services": {
               "0000ffa0-0000-1000-8000-00805f9b34fb": {
@@ -11452,6 +11550,53 @@
             "J-Mega"
           ],
           "name": "JoyHub Mega"
+        },
+        {
+          "features": [
+            {
+              "description": "Internal vibrator",
+              "id": "99949d0b-40e1-4ea5-9081-e68deae0c95e",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Perineum  vibrator",
+              "id": "037ca7be-a6ca-41fb-8e50-2c82849f393d",
+              "index": 1,
+              "output": {
+                "constrict": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "5140e63b-5c2e-4aea-aec8-c4cec4df837b",
+              "index": 2,
+              "output": {
+                "rotate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "0f43d354-cff0-40f6-a73c-de1682c873f8",
+          "identifier": [
+            "J-Pyrra"
+          ],
+          "name": "JoyHub Pyrra"
         }
       ],
       "defaults": {
@@ -11471,6 +11616,161 @@
         ],
         "id": "53cf03db-266d-46c1-964e-0ef505a64200",
         "name": "JoyHub Device"
+      }
+    },
+    "kaotik": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "The Shockwave",
+              "The Shotty",
+              "The Jetpack",
+              "The Cocoon"
+            ],
+            "services": {
+              "0000ffe0-0000-1000-8000-00805f9b34fb": {
+                "tx": "0000ffe1-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "configurations": [
+        {
+          "id": "ef64cc36-6e42-46d2-b154-67408bfee9e5",
+          "identifier": [
+            "The Shockwave"
+          ],
+          "name": "Kaotik Labs The Shockwave"
+        },
+        {
+          "id": "eeab4cad-71b9-41b1-83d9-1bcf78a3b0b5",
+          "identifier": [
+            "The Jetpack"
+          ],
+          "name": "Kaotik Labs The Jetpack"
+        },
+        {
+          "features": [
+            {
+              "id": "98259b2e-ef69-4b5f-a1d3-fd2aab55e08d",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            },
+            {
+              "id": "1bb88395-6833-4571-8df7-78294b6c9275",
+              "index": 1,
+              "output": {
+                "rotate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            },
+            {
+              "id": "2d052895-5927-438e-be57-1238ffed9eb2",
+              "index": 2,
+              "output": {
+                "led": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "d6ed5904-f9e6-49ed-8d89-1b257cf01bf6",
+          "identifier": [
+            "The Shotty"
+          ],
+          "name": "Kaotik Labs The Shotty"
+        },
+        {
+          "features": [
+            {
+              "id": "51eb4c8f-87cb-48af-ad76-832c795a4121",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            },
+            {
+              "id": "cee7da52-e2a4-4325-92f3-c64910fb8b13",
+              "index": 1,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            },
+            {
+              "id": "ed769215-c0ca-4a6d-9b11-99788720cf4d",
+              "index": 2,
+              "output": {
+                "led": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "c04b75cb-0aca-4a57-b6b5-d527fa84d66e",
+          "identifier": [
+            "The Cocoon"
+          ],
+          "name": "Kaotik Labs The Cocoon"
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "4f619618-ff9b-4dc7-9156-7b37d2299845",
+            "index": 0,
+            "output": {
+              "oscillate": {
+                "value": [
+                  0,
+                  10
+                ]
+              }
+            }
+          },
+          {
+            "id": "9d4cbaef-ae9d-4464-a7ba-b3db95da9ed0",
+            "index": 1,
+            "output": {
+              "led": {
+                "value": [
+                  0,
+                  10
+                ]
+              }
+            }
+          }
+        ],
+        "id": "9b6465c3-73dc-4668-9e0c-80585f6c9fad",
+        "name": "Kaotik Labs Device"
       }
     },
     "kgoal-boost": {
@@ -12739,7 +13039,8 @@
             "names": [
               "KEON WIFI",
               "Keon Wifi",
-              "KEON2"
+              "KEON2",
+              "Wild Life Limited Edition"
             ],
             "services": {
               "00001400-0000-1000-8000-00805f9b34fb": {
@@ -12838,7 +13139,8 @@
           ],
           "id": "23940e92-ddd2-42b4-a589-744c0d14f04b",
           "identifier": [
-            "KEON2"
+            "KEON2",
+            "Wild Life Limited Edition"
           ],
           "name": "Kiiroo Keon 2"
         }
@@ -16344,6 +16646,7 @@
             "names": [
               "Smart Mini Vibe*",
               "Flamingo",
+              "Flamingo Max",
               "Flamingo T",
               "Smart Bean",
               "Smart Bean3",
@@ -16501,6 +16804,13 @@
             "CBT002"
           ],
           "name": "FunTown Caleo"
+        },
+        {
+          "id": "132740e0-685f-4f1d-878e-f972343bbc93",
+          "identifier": [
+            "Flamingo Max"
+          ],
+          "name": "MagicMotion Flamingo Max"
         }
       ],
       "defaults": {
@@ -17268,8 +17578,12 @@
       "communication": [
         {
           "btle": {
+            "advertised_services": [
+              "0000d34e-0000-1000-8000-00805f9b34fb"
+            ],
             "names": [
-              "XHTKJ"
+              "XHTKJ",
+              "MIZZZEE LWGS"
             ],
             "services": {
               "0000ff10-0000-1000-8000-00805f9b34fb": {
@@ -17295,6 +17609,74 @@
           }
         ],
         "id": "4d54f81c-e31f-469a-a17a-ea1d4058a037",
+        "name": "Mizz Zee Device"
+      }
+    },
+    "mizzzee-v4": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "XM_B60"
+            ],
+            "services": {
+              "0000fff0-0000-1000-8000-00805f9b34fb": {
+                "tx": "0000fff2-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "ffec0aa6-ac83-469f-a0af-aea6a7c907ec",
+            "index": 0,
+            "output": {
+              "vibrate": {
+                "value": [
+                  0,
+                  12
+                ]
+              }
+            }
+          }
+        ],
+        "id": "0fcb78a6-be9f-41b4-9871-b1f95fb59b77",
+        "name": "Mizz Zee Device"
+      }
+    },
+    "mizzzee-v5": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "ANKNI QTB-Z"
+            ],
+            "services": {
+              "0000dddd-0000-1000-8000-00805f9b34fb": {
+                "tx": "0000ddd1-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "1597d2be-ee81-41cd-9ce5-e9fe461fb0f2",
+            "index": 0,
+            "output": {
+              "vibrate": {
+                "value": [
+                  0,
+                  40
+                ]
+              }
+            }
+          }
+        ],
+        "id": "40e52296-dee4-4942-b027-1d37b118e231",
         "name": "Mizz Zee Device"
       }
     },
@@ -22284,7 +22666,8 @@
           "btle": {
             "names": [
               "A06K01C",
-              "A14M01C"
+              "A14M01C",
+              "LLYS091"
             ],
             "services": {
               "0000ffaa-0000-1000-8000-00805f9b34fb": {
@@ -22347,6 +22730,51 @@
             "A14M01C"
           ],
           "name": "Sexverse Sirius"
+        },
+        {
+          "features": [
+            {
+              "id": "cfa83107-847e-46be-81e3-ad6e4cc52c80",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "id": "45ebe22f-f28c-46de-8b46-639b5cf4f7dd",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "id": "1667d8bc-2c6c-44c1-99d1-bf5d74adbde3",
+              "index": 2,
+              "output": {
+                "rotate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "2787b026-0f39-43bc-be9d-1773ea717156",
+          "identifier": [
+            "LLYS091"
+          ],
+          "name": "AAV Peristaltic Prostate Stimulator"
         }
       ],
       "defaults": {
@@ -24959,6 +25387,60 @@
             "Utimi000040"
           ],
           "name": "Utimi KnotVibe ThrustMaster"
+        },
+        {
+          "features": [
+            {
+              "id": "d64ca008-6242-45f3-9611-b47fea692653",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "bca6e19c-86c6-489d-9bbd-f1098fbcc143",
+          "identifier": [
+            "Utimi000070"
+          ],
+          "name": "Utimi Vibrating Chastity Cage"
+        },
+        {
+          "features": [
+            {
+              "id": "d3587b56-cf84-41dc-b9f4-08b5878c717b",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "278f620a-07bd-4792-986c-08513bd82e40",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "cc67796b-d96d-45ce-bd5d-93e1aa8ce8d4",
+          "identifier": [
+            "Utimi000030"
+          ],
+          "name": "Utimi Inflatable Prostage Massager"
         }
       ],
       "defaults": {
@@ -25084,6 +25566,434 @@
         ],
         "id": "a44eef0e-b412-44d0-9545-a4b7b0298514",
         "name": "VibCrafter Device"
+      }
+    },
+    "vibesonly": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "Rayna Vibe",
+              "Lucy Vibe",
+              "Bond Band",
+              "Becka",
+              "Vibe Bracelet",
+              "Ashley Max",
+              "Casey",
+              "Poppy",
+              "Scarlett",
+              "Farrah",
+              "Richard Ring",
+              "Allison Wonderland",
+              "Debbie",
+              "Analise Vibe",
+              "Ashley Wand",
+              "Ashley",
+              "Gigi Vibe",
+              "Charlie"
+            ],
+            "services": {
+              "53300011-0050-4bd4-bbe5-a6920e4c5663": {
+                "rx": "53300013-0050-4bd4-bbe5-a6920e4c5663",
+                "tx": "53300012-0050-4bd4-bbe5-a6920e4c5663"
+              }
+            }
+          }
+        }
+      ],
+      "configurations": [
+        {
+          "features": [
+            {
+              "id": "d02b67fe-7284-45dd-b747-9beb30c16160",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    99
+                  ]
+                }
+              }
+            },
+            {
+              "id": "8da44398-ca51-4fbd-bc8d-d2b0d1b291cb",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    99
+                  ]
+                }
+              }
+            },
+            {
+              "id": "5e6ea546-caa6-41a8-ac9a-773450bc7972",
+              "index": 2,
+              "output": {
+                "led": {
+                  "value": [
+                    0,
+                    1
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Battery Level",
+              "id": "8068d512-f814-48fb-b91a-b279932e6fc5",
+              "index": 3,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "f02bf3be-03a5-40ac-9186-59775f80f647",
+          "identifier": [
+            "Rayna Vibe"
+          ],
+          "name": "Vibes Only Rayna"
+        },
+        {
+          "id": "881efc7d-d713-4595-85fe-feb3ba86d3cd",
+          "identifier": [
+            "Lucy Vibe"
+          ],
+          "name": "Vibes Only Lucy"
+        },
+        {
+          "id": "7b99d2b7-2d6f-4d6b-b4b0-5a0e7f9f9d44",
+          "identifier": [
+            "Bond Band"
+          ],
+          "name": "Vibes Only Bond Band"
+        },
+        {
+          "features": [
+            {
+              "id": "6433aa09-0415-474d-afe8-59e4f3e844d6",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    99
+                  ]
+                }
+              }
+            },
+            {
+              "id": "5a0ce904-97d0-4b7f-bc7b-bf3c3a3c669e",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    99
+                  ]
+                }
+              }
+            },
+            {
+              "id": "5c52fc12-b17e-4e1d-91fe-adbba5c0e21f",
+              "index": 2,
+              "output": {
+                "led": {
+                  "value": [
+                    0,
+                    1
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Battery Level",
+              "id": "253006bb-f9e2-4c1d-a55b-0419fcff1bb5",
+              "index": 3,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "2b7feb1f-a834-465f-a9a4-1d4b8b3f5d6e",
+          "identifier": [
+            "Becka"
+          ],
+          "name": "Vibes Only Becka"
+        },
+        {
+          "id": "3c9f5f47-a2b0-4c1f-9e6a-1f2d3c4b5a69",
+          "identifier": [
+            "Vibe Bracelet"
+          ],
+          "name": "Vibes Only Vibe Bag Charm"
+        },
+        {
+          "id": "4d1c6e83-7f52-4b46-8c1e-2a3b4c5d6e7f",
+          "identifier": [
+            "Ashley Max"
+          ],
+          "name": "Vibes Only Ashley Max"
+        },
+        {
+          "features": [
+            {
+              "id": "25bd2067-10f1-4aa3-9dc2-19176661cecb",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    99
+                  ]
+                }
+              }
+            },
+            {
+              "id": "6dfd9501-3aae-462c-9f7c-6a78945fe90e",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    99
+                  ]
+                }
+              }
+            },
+            {
+              "id": "c1aa94a8-9c91-434d-9315-a14d0ae7749a",
+              "index": 2,
+              "output": {
+                "led": {
+                  "value": [
+                    0,
+                    1
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Battery Level",
+              "id": "247a6667-7175-4897-884e-b304de86768f",
+              "index": 3,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "5e2a8c94-1b6d-4f3e-9a7c-8d1e2f3a4b5c",
+          "identifier": [
+            "Casey"
+          ],
+          "name": "Vibes Only Casey"
+        },
+        {
+          "id": "6f3b9d05-2c7e-4a8f-9b1d-3e4f5a6b7c8d",
+          "identifier": [
+            "Poppy"
+          ],
+          "name": "Vibes Only Poppy"
+        },
+        {
+          "id": "e133dc8b-b929-41a3-9a6a-c54abbeb7577",
+          "identifier": [
+            "Scarlett"
+          ],
+          "name": "Vibes Only Scarlett"
+        },
+        {
+          "id": "14e42e3f-bece-47f9-b781-8975f9b0a27a",
+          "identifier": [
+            "Farrah"
+          ],
+          "name": "Vibes Only Farrah"
+        },
+        {
+          "id": "5bba5a56-bd2e-4bd7-a626-a6049254dc49",
+          "identifier": [
+            "Richard Ring"
+          ],
+          "name": "Vibes Only Richard Ring"
+        },
+        {
+          "features": [
+            {
+              "id": "23e64c18-4e28-4e0b-b74d-18df7ebec3af",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    99
+                  ]
+                }
+              }
+            },
+            {
+              "id": "9ca1b08b-e5b2-4180-b031-042b99e09572",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    99
+                  ]
+                }
+              }
+            },
+            {
+              "id": "1fb826a1-d982-4404-a381-4aff49b8f42d",
+              "index": 2,
+              "output": {
+                "led": {
+                  "value": [
+                    0,
+                    1
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Battery Level",
+              "id": "a61c7f64-9e87-4f86-9222-7c17d5f0af92",
+              "index": 3,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "269dbd10-af03-4e7c-af59-17e662273cc0",
+          "identifier": [
+            "Allison Wonderland"
+          ],
+          "name": "Vibes Only Allison Wonderland"
+        },
+        {
+          "id": "98bdad1e-b57e-40f7-91c8-179d06f453c0",
+          "identifier": [
+            "Debbie"
+          ],
+          "name": "Vibes Only Debbie"
+        },
+        {
+          "id": "997cd0a8-2d3a-4f27-a598-503102a25b59",
+          "identifier": [
+            "Analise Vibe"
+          ],
+          "name": "Vibes Only Analise"
+        },
+        {
+          "id": "c01bd4fd-6dab-470b-a757-b5b913da5546",
+          "identifier": [
+            "Ashley Wand",
+            "Ashley"
+          ],
+          "name": "Vibes Only Ashley Wand"
+        },
+        {
+          "id": "ada6744f-2487-41f9-ba07-200c695736df",
+          "identifier": [
+            "Gigi Vibe"
+          ],
+          "name": "Vibes Only Gigi"
+        },
+        {
+          "id": "559c73d3-6d3b-4f45-9a16-f3caaa08def7",
+          "identifier": [
+            "Charlie"
+          ],
+          "name": "Vibes Only Charlie"
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "id": "774aef7e-606f-402a-8231-dc7fb0108543",
+            "index": 0,
+            "output": {
+              "vibrate": {
+                "value": [
+                  0,
+                  99
+                ]
+              }
+            }
+          },
+          {
+            "id": "92256061-01fb-484e-a0ac-fbf869affb54",
+            "index": 1,
+            "output": {
+              "led": {
+                "value": [
+                  0,
+                  1
+                ]
+              }
+            }
+          },
+          {
+            "description": "Battery Level",
+            "id": "7efde7a1-d720-4287-a4c0-37650ba340d3",
+            "index": 2,
+            "input": {
+              "battery": {
+                "command": [
+                  "Read"
+                ],
+                "value": [
+                  [
+                    0,
+                    100
+                  ]
+                ]
+              }
+            }
+          }
+        ],
+        "id": "02d31317-11cf-424a-88c8-2bf89b8a90c0",
+        "name": "VibesOnly Device"
       }
     },
     "vibio": {
@@ -26149,6 +27059,7 @@
           "btle": {
             "names": [
               "Chorus",
+              "Chorus Pro",
               "skeena",
               "Sync 2",
               "Sync O",
@@ -26164,6 +27075,54 @@
         }
       ],
       "configurations": [
+        {
+          "features": [
+            {
+              "description": "Internal Vibrator",
+              "id": "6e51328e-0384-4e18-b1c9-004512670487",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    30
+                  ]
+                }
+              }
+            },
+            {
+              "description": "External Tip Vibrator",
+              "id": "68285a0d-1d85-4e45-a4f8-1ad969291d0a",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    30
+                  ]
+                }
+              }
+            },
+            {
+              "description": "External Base Vibrator",
+              "id": "81b86559-0495-4931-8dae-a10100678f76",
+              "index": 2,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    30
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "0efb42ee-2c70-4fb6-8636-4b4f452f7b93",
+          "identifier": [
+            "Chorus Pro"
+          ],
+          "name": "WeVibe Chorus Pro"
+        },
         {
           "features": [
             {

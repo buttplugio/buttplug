@@ -19,6 +19,7 @@ pub mod adrienlastic;
 pub mod amorelie_joy;
 pub mod aneros;
 pub mod ankni;
+pub mod arcwave;
 pub mod bananasome;
 pub mod cachito;
 pub mod cowgirl;
@@ -44,6 +45,7 @@ pub mod htk_bm;
 pub mod itoys;
 pub mod jejoue;
 pub mod joyhub;
+pub mod kaotik;
 pub mod kgoal_boost;
 pub mod kiiroo_powershot;
 pub mod kiiroo_prowand;
@@ -80,6 +82,8 @@ pub mod meese;
 pub mod mizzzee;
 pub mod mizzzee_v2;
 pub mod mizzzee_v3;
+pub mod mizzzee_v4;
+pub mod mizzzee_v5;
 pub mod monsterpub;
 pub mod motorbunny;
 pub mod mymuselinkplus;
@@ -124,6 +128,7 @@ pub mod tryfun_rock;
 pub mod umove;
 pub mod utimi;
 pub mod vibcrafter;
+pub mod vibesonly;
 pub mod vibio;
 pub mod vibratissimo;
 pub mod vorze_sa;
@@ -165,6 +170,10 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
   );
   add_to_protocol_map(&mut map, aneros::setup::AnerosIdentifierFactory::default());
   add_to_protocol_map(&mut map, ankni::setup::AnkniIdentifierFactory::default());
+  add_to_protocol_map(
+    &mut map,
+    arcwave::setup::ArcwaveIdentifierFactory::default(),
+  );
   add_to_protocol_map(
     &mut map,
     bananasome::setup::BananasomeIdentifierFactory::default(),
@@ -248,6 +257,7 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
   add_to_protocol_map(&mut map, itoys::setup::IToysIdentifierFactory::default());
   add_to_protocol_map(&mut map, jejoue::setup::JeJoueIdentifierFactory::default());
   add_to_protocol_map(&mut map, joyhub::setup::JoyHubIdentifierFactory::default());
+  add_to_protocol_map(&mut map, kaotik::setup::KaotikIdentifierFactory::default());
   add_to_protocol_map(
     &mut map,
     kiiroo_powershot::setup::KiirooPowerShotIdentifierFactory::default(),
@@ -370,6 +380,14 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
   add_to_protocol_map(
     &mut map,
     mizzzee_v3::setup::MizzZeeV3IdentifierFactory::default(),
+  );
+  add_to_protocol_map(
+    &mut map,
+    mizzzee_v4::setup::MizzZeeV4IdentifierFactory::default(),
+  );
+  add_to_protocol_map(
+    &mut map,
+    mizzzee_v5::setup::MizzZeeV5IdentifierFactory::default(),
   );
   add_to_protocol_map(
     &mut map,
@@ -585,6 +603,10 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
   add_to_protocol_map(
     &mut map,
     vibcrafter::setup::VibCrafterIdentifierFactory::default(),
+  );
+  add_to_protocol_map(
+    &mut map,
+    vibesonly::setup::VibesOnlyIdentifierFactory::default(),
   );
   add_to_protocol_map(&mut map, vibio::setup::VibioIdentifierFactory::default());
   add_to_protocol_map(

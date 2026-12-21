@@ -12,7 +12,7 @@ use buttplug_core::message::{InputType, OutputType};
 use futures::StreamExt;
 use std::time::Duration;
 use test_case::test_case;
-use util::device_test::DeviceTestCase;
+use util::device_test::{DeviceTestCase, DeviceTestCaseSource};
 
 async fn scan_sdl_case(test_case: &DeviceTestCase) -> (ButtplugClient, ButtplugClientDevice) {
   let (server, _channels) = util::device_test::client::client_v4::build_server(test_case);
@@ -140,7 +140,46 @@ async fn load_test_case(test_file: &str) -> DeviceTestCase {
   // Given the test case object, run the test across all client versions.
   let yaml_test_case = std::fs::read_to_string(&test_file_path)
     .unwrap_or_else(|_| panic!("Cannot read file {:?}", test_file_path));
-  serde_yaml::from_str(&yaml_test_case).expect("Could not parse yaml for file.")
+  let mut test_case: DeviceTestCase =
+    serde_yaml::from_str(&yaml_test_case).expect("Could not parse yaml for file.");
+  let source_path = workspace_relative_path(&test_file_path);
+  test_case.source =
+    DeviceTestCaseSource::from_yaml(&source_path.to_string_lossy(), &yaml_test_case);
+  test_case
+}
+
+fn workspace_relative_path(path: &std::path::Path) -> std::path::PathBuf {
+  let package_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+  let workspace_root = package_dir
+    .ancestors()
+    .skip(1)
+    .find(|ancestor| ancestor.join("Cargo.toml").is_file())
+    .unwrap_or(package_dir);
+  path
+    .strip_prefix(workspace_root)
+    .unwrap_or(path)
+    .to_path_buf()
+}
+
+#[test]
+fn diagnostic_paths_are_relative_to_workspace_root() {
+  let fixture_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+    .join("tests")
+    .join("util")
+    .join("device_test")
+    .join("device_test_case")
+    .join("test_vibesonly_dual_vibe.yaml");
+
+  assert_eq!(
+    workspace_relative_path(&fixture_path),
+    std::path::Path::new("crates")
+      .join("buttplug_tests")
+      .join("tests")
+      .join("util")
+      .join("device_test")
+      .join("device_test_case")
+      .join("test_vibesonly_dual_vibe.yaml")
+  );
 }
 
 //#[test_case("test_cowgirl_cone_protocol.yaml" ; "The Cowgirl Cone Protocol")]
@@ -233,6 +272,9 @@ async fn load_test_case(test_file: &str) -> DeviceTestCase {
 #[test_case("test_serveu_protocol.yaml" ; "ServeU")]
 #[test_case("test_sexverse_heart_protocol.yaml" ; "Sexverse Heart Protocol")]
 #[test_case("test_sexverse_lg389_protocol.yaml" ; "Sexverse LG389 Protocol")]
+#[test_case("test_sexverse_v6_aether.yaml" ; "Sexverse V6 Protocol - Aether")]
+#[test_case("test_sexverse_v6_sirius.yaml" ; "Sexverse V6 Protocol - Sirius")]
+#[test_case("test_sexverse_v6_pps.yaml" ; "Sexverse V6 Protocol - AAV Peristaltic Prostate Stimulator")]
 #[test_case("test_svakom_alex_v2.yaml" ; "Svakom Alex Neo 2")]
 #[test_case("test_svakom_alex.yaml" ; "Svakom Alex Neo")]
 #[test_case("test_svakom_barnard.yaml" ; "Svakom (Fantasy Cup) Barnard")]
@@ -261,9 +303,12 @@ async fn load_test_case(test_file: &str) -> DeviceTestCase {
 #[test_case("test_vorze_ufo_tw.yaml" ; "Vorze Protocol - UFO TW")]
 #[test_case("test_vorze_ufo.yaml" ; "Vorze Protocol - UFO")]
 #[test_case("test_vvd_vkini_protocol.yaml" ; "VVD Vikini (metaXsire v4) Protocol")]
+#[test_case("test_vibesonly_single_vibe.yaml" ; "VibesOnly Protocol - Single Vibe")]
+#[test_case("test_vibesonly_dual_vibe.yaml" ; "VibesOnly Protocol - Dual Vibe")]
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 #[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 #[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 #[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -374,6 +419,9 @@ async fn test_device_protocols_embedded_v4(test_file: &str) {
 #[test_case("test_serveu_protocol.yaml" ; "ServeU")]
 #[test_case("test_sexverse_heart_protocol.yaml" ; "Sexverse Heart Protocol")]
 #[test_case("test_sexverse_lg389_protocol.yaml" ; "Sexverse LG389 Protocol")]
+#[test_case("test_sexverse_v6_aether.yaml" ; "Sexverse V6 Protocol - Aether")]
+#[test_case("test_sexverse_v6_sirius.yaml" ; "Sexverse V6 Protocol - Sirius")]
+#[test_case("test_sexverse_v6_pps.yaml" ; "Sexverse V6 Protocol - AAV Peristaltic Prostate Stimulator")]
 #[test_case("test_svakom_alex_v2.yaml" ; "Svakom Alex Neo 2")]
 #[test_case("test_svakom_alex.yaml" ; "Svakom Alex Neo")]
 #[test_case("test_svakom_barnard.yaml" ; "Svakom (Fantasy Cup) Barnard")]
@@ -402,9 +450,12 @@ async fn test_device_protocols_embedded_v4(test_file: &str) {
 #[test_case("test_vorze_ufo_tw.yaml" ; "Vorze Protocol - UFO TW")]
 #[test_case("test_vorze_ufo.yaml" ; "Vorze Protocol - UFO")]
 #[test_case("test_vvd_vkini_protocol.yaml" ; "VVD Vikini (metaXsire v4) Protocol")]
+#[test_case("test_vibesonly_single_vibe.yaml" ; "VibesOnly Protocol - Single Vibe")]
+#[test_case("test_vibesonly_dual_vibe.yaml" ; "VibesOnly Protocol - Dual Vibe")]
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 #[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 #[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 #[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -512,6 +563,9 @@ async fn test_device_protocols_json_v4(test_file: &str) {
 #[test_case("test_serveu_protocol.yaml" ; "ServeU")]
 #[test_case("test_sexverse_heart_protocol.yaml" ; "Sexverse Heart Protocol")]
 #[test_case("test_sexverse_lg389_protocol.yaml" ; "Sexverse LG389 Protocol")]
+#[test_case("test_sexverse_v6_aether.yaml" ; "Sexverse V6 Protocol - Aether")]
+#[test_case("test_sexverse_v6_sirius.yaml" ; "Sexverse V6 Protocol - Sirius")]
+#[test_case("test_sexverse_v6_pps.yaml" ; "Sexverse V6 Protocol - AAV Peristaltic Prostate Stimulator")]
 #[test_case("test_svakom_alex_v2.yaml" ; "Svakom Alex Neo 2")]
 #[test_case("test_svakom_alex.yaml" ; "Svakom Alex Neo")]
 #[test_case("test_svakom_barnard.yaml" ; "Svakom (Fantasy Cup) Barnard")]
@@ -540,9 +594,12 @@ async fn test_device_protocols_json_v4(test_file: &str) {
 #[test_case("test_vorze_ufo_tw.yaml" ; "Vorze Protocol - UFO TW")]
 #[test_case("test_vorze_ufo.yaml" ; "Vorze Protocol - UFO")]
 #[test_case("test_vvd_vkini_protocol.yaml" ; "VVD Vikini (metaXsire v4) Protocol")]
+#[test_case("test_vibesonly_single_vibe.yaml" ; "VibesOnly Protocol - Single Vibe")]
+#[test_case("test_vibesonly_dual_vibe.yaml" ; "VibesOnly Protocol - Dual Vibe")]
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 #[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 #[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 #[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -653,6 +710,9 @@ async fn test_device_protocols_embedded_v3(test_file: &str) {
 #[test_case("test_serveu_protocol.yaml" ; "ServeU")]
 #[test_case("test_sexverse_heart_protocol.yaml" ; "Sexverse Heart Protocol")]
 #[test_case("test_sexverse_lg389_protocol.yaml" ; "Sexverse LG389 Protocol")]
+#[test_case("test_sexverse_v6_aether.yaml" ; "Sexverse V6 Protocol - Aether")]
+#[test_case("test_sexverse_v6_sirius.yaml" ; "Sexverse V6 Protocol - Sirius")]
+#[test_case("test_sexverse_v6_pps.yaml" ; "Sexverse V6 Protocol - AAV Peristaltic Prostate Stimulator")]
 #[test_case("test_svakom_alex_v2.yaml" ; "Svakom Alex Neo 2")]
 #[test_case("test_svakom_alex.yaml" ; "Svakom Alex Neo")]
 #[test_case("test_svakom_barnard.yaml" ; "Svakom (Fantasy Cup) Barnard")]
@@ -681,9 +741,12 @@ async fn test_device_protocols_embedded_v3(test_file: &str) {
 #[test_case("test_vorze_ufo_tw.yaml" ; "Vorze Protocol - UFO TW")]
 #[test_case("test_vorze_ufo.yaml" ; "Vorze Protocol - UFO")]
 #[test_case("test_vvd_vkini_protocol.yaml" ; "VVD Vikini (metaXsire v4) Protocol")]
+#[test_case("test_vibesonly_single_vibe.yaml" ; "VibesOnly Protocol - Single Vibe")]
+#[test_case("test_vibesonly_dual_vibe.yaml" ; "VibesOnly Protocol - Dual Vibe")]
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 #[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 #[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 #[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -812,6 +875,7 @@ async fn test_device_protocols_json_v3(test_file: &str) {
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 #[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 #[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 #[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -941,6 +1005,7 @@ async fn test_device_protocols_embedded_v2(test_file: &str) {
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 #[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 #[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 #[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -1068,6 +1133,7 @@ async fn test_device_protocols_json_v2(test_file: &str) {
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 #[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 #[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 #[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -1195,6 +1261,7 @@ async fn test_device_protocols_embedded_v1(test_file: &str) {
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 #[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 #[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 #[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -1272,6 +1339,7 @@ async fn test_device_protocols_json_v1(test_file: &str) {
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 //#[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 //#[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+//#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 //#[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
@@ -1345,6 +1413,7 @@ async fn test_device_protocols_embedded_v0(test_file: &str) {
 #[test_case("test_wetoy_protocol.yaml" ; "WeToy Protocol")]
 //#[test_case("test_wevibe_4plus.yaml" ; "WeVibe Protocol (Legacy) - 4 Plus")]
 //#[test_case("test_wevibe_chorus.yaml" ; "WeVibe Protocol (Chorus) - Chorus")]
+//#[test_case("test_wevibe_chorus_pro.yaml" ; "WeVibe Protocol (Chorus) - Chorus Pro")]
 #[test_case("test_wevibe_moxie.yaml" ; "WeVibe Protocol (8bit) - Moxie")]
 #[test_case("test_wevibe_pivot.yaml" ; "WeVibe Protocol (Legacy) - Pivot")]
 //#[test_case("test_wevibe_vector.yaml" ; "WeVibe Protocol (8bit) - Vector")]
