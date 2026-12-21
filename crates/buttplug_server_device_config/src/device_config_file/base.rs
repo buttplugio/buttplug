@@ -18,6 +18,7 @@ use crate::device_config_file::{
 };
 
 #[derive(Deserialize, Serialize, Debug, Getters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_mut = "pub", set = "pub")]
 pub struct BaseConfigFile {
   #[getset(get_copy = "pub")]

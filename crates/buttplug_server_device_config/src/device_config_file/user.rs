@@ -21,19 +21,27 @@ use super::{
 };
 
 #[derive(Deserialize, Serialize, Debug, Clone, Getters, Setters, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub", get_mut = "pub(crate)")]
 pub struct UserDeviceConfigPair {
   pub identifier: UserDeviceIdentifier,
   pub config: ConfigUserDeviceDefinition,
 }
 
+#[cfg(feature = "schema-gen")]
+fn strip_dynamic_default(schema: &mut schemars::Schema) {
+  schema.remove("default");
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone, Getters, Setters, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub", get_mut = "pub(crate)")]
 pub struct SimulatedDeviceConfigEntry {
   pub identifier: String,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub display_name: Option<String>,
   #[serde(default = "SimulatedDeviceConfigEntry::generate_address")]
+  #[cfg_attr(feature = "schema-gen", schemars(transform = strip_dynamic_default))]
   pub address: String,
 }
 
@@ -52,6 +60,7 @@ impl SimulatedDeviceConfigEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct SimulatedDeviceArchetype {
   pub identifier: String,
   pub display_name: String,
@@ -59,6 +68,7 @@ pub struct SimulatedDeviceArchetype {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct SimulatedDeviceFeatureSummary {
   pub description: String,
   pub output_type: String,
@@ -66,9 +76,14 @@ pub struct SimulatedDeviceFeatureSummary {
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Default, Getters, Setters, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub", get_mut = "pub")]
 pub struct UserConfigDefinition {
   #[serde(skip_serializing_if = "Option::is_none")]
+  #[cfg_attr(
+    feature = "schema-gen",
+    schemars(with = "Option<std::collections::HashMap<String, ProtocolDefinition>>")
+  )]
   pub protocols: Option<DashMap<String, ProtocolDefinition>>,
   #[serde(rename = "devices", default, skip_serializing_if = "Option::is_none")]
   pub user_device_configs: Option<Vec<UserDeviceConfigPair>>,
@@ -77,6 +92,7 @@ pub struct UserConfigDefinition {
 }
 
 #[derive(Deserialize, Serialize, Debug, Getters, Setters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct UserConfigFile {
   version: ConfigVersion,

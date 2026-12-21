@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 /// to address formatting as well as available information (macOS/iOS and WebBluetooth obfuscate
 /// bluetooth addresses)
 #[derive(Debug, Eq, PartialEq, Hash, Clone, Getters, MutGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", get_mut = "pub(crate)")]
 pub struct UserDeviceIdentifier {
   /// Name of the protocol used
@@ -42,6 +43,7 @@ impl UserDeviceIdentifier {
 
 /// Set of information used for matching devices to their features and related communication protocol.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Getters, MutGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", get_mut = "pub(crate)")]
 pub struct BaseDeviceIdentifier {
   /// Name of the protocol this device uses to communicate

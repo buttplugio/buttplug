@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// Move device to a certain position in a certain amount of time
 #[derive(Debug, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub")]
 pub struct VectorSubcommandV1 {
   #[serde(rename = "Index")]
@@ -21,6 +22,7 @@ pub struct VectorSubcommandV1 {
   #[serde(rename = "Duration")]
   duration: u32,
   #[serde(rename = "Position")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0.0, max = 1.0)))]
   position: f64,
 }
 
@@ -35,13 +37,16 @@ impl VectorSubcommandV1 {
 }
 
 #[derive(Debug, PartialEq, Clone, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct LinearCmdV1 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,
   #[serde(rename = "Vectors")]
   #[getset(get = "pub")]
+  #[cfg_attr(feature = "schema-gen", schemars(length(min = 1)))]
   vectors: Vec<VectorSubcommandV1>,
 }
 
@@ -76,6 +81,11 @@ impl ButtplugDeviceMessage for LinearCmdV1 {
 impl ButtplugMessageValidator for LinearCmdV1 {
   fn is_valid(&self) -> Result<(), ButtplugMessageError> {
     self.is_not_system_id(self.id)?;
+    if self.vectors.is_empty() {
+      return Err(ButtplugMessageError::InvalidMessageContents(
+        "LinearCmd must contain at least one vector subcommand.".to_owned(),
+      ));
+    }
     for vec in &self.vectors {
       self.is_in_command_range(
         vec.position,

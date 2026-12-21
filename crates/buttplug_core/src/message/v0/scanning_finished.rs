@@ -9,8 +9,10 @@ use crate::message::{ButtplugMessage, ButtplugMessageError, ButtplugMessageValid
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ScanningFinishedV0 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0, max = 0)))]
   id: u32,
 }
 

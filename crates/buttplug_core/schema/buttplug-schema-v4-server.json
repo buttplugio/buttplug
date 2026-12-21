@@ -1,0 +1,546 @@
+{
+  "$defs": {
+    "ButtplugMessageSpecVersion": {
+      "description": "Enum of possible [Buttplug Message\nSpec](https://buttplug-spec.docs.buttplug.io) versions.",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "type": "integer"
+    },
+    "ButtplugServerMessageV4": {
+      "description": "Represents all server-to-client messages in v4 of the Buttplug Spec",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Ok": {
+              "$ref": "#/$defs/OkV0"
+            }
+          },
+          "required": [
+            "Ok"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Error": {
+              "$ref": "#/$defs/ErrorV0"
+            }
+          },
+          "required": [
+            "Error"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ServerInfo": {
+              "$ref": "#/$defs/ServerInfoV4"
+            }
+          },
+          "required": [
+            "ServerInfo"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "DeviceList": {
+              "$ref": "#/$defs/DeviceListV4"
+            }
+          },
+          "required": [
+            "DeviceList"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ScanningFinished": {
+              "$ref": "#/$defs/ScanningFinishedV0"
+            }
+          },
+          "required": [
+            "ScanningFinished"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "InputReading": {
+              "$ref": "#/$defs/InputReadingV4"
+            }
+          },
+          "required": [
+            "InputReading"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DeviceFeature": {
+      "properties": {
+        "FeatureDescription": {
+          "default": "",
+          "type": "string"
+        },
+        "FeatureIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Input": {
+          "$ref": "#/$defs/SmallVecEnumMap_DeviceFeatureInput"
+        },
+        "Output": {
+          "$ref": "#/$defs/SmallVecEnumMap_DeviceFeatureOutput"
+        }
+      },
+      "required": [
+        "FeatureIndex"
+      ],
+      "type": "object"
+    },
+    "DeviceFeatureInputProperties": {
+      "properties": {
+        "Command": {
+          "items": {
+            "$ref": "#/$defs/InputCommandType"
+          },
+          "type": "array"
+        },
+        "Value": {
+          "items": {
+            "$ref": "#/$defs/RangeInclusive"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "Value",
+        "Command"
+      ],
+      "type": "object"
+    },
+    "DeviceFeatureOutputHwPositionWithDurationProperties": {
+      "properties": {
+        "Duration": {
+          "$ref": "#/$defs/RangeInclusive"
+        },
+        "Value": {
+          "$ref": "#/$defs/RangeInclusive"
+        }
+      },
+      "required": [
+        "Value",
+        "Duration"
+      ],
+      "type": "object"
+    },
+    "DeviceFeatureOutputValueProperties": {
+      "properties": {
+        "Value": {
+          "$ref": "#/$defs/RangeInclusive"
+        }
+      },
+      "required": [
+        "Value"
+      ],
+      "type": "object"
+    },
+    "DeviceListV4": {
+      "description": "List of all devices currently connected to the server.",
+      "properties": {
+        "Devices": {
+          "additionalProperties": false,
+          "patternProperties": {
+            "^\\d+$": {
+              "$ref": "#/$defs/DeviceMessageInfoV4"
+            }
+          },
+          "type": "object"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "Devices"
+      ],
+      "type": "object"
+    },
+    "DeviceMessageInfoV4": {
+      "description": "Substructure of device messages, used for attribute information (name, messages supported, etc...)",
+      "properties": {
+        "DeviceDisplayName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "DeviceFeatures": {
+          "additionalProperties": false,
+          "patternProperties": {
+            "^\\d+$": {
+              "$ref": "#/$defs/DeviceFeature"
+            }
+          },
+          "type": "object"
+        },
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "DeviceMessageTimingGap": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "DeviceName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "DeviceIndex",
+        "DeviceName",
+        "DeviceMessageTimingGap",
+        "DeviceFeatures"
+      ],
+      "type": "object"
+    },
+    "ErrorCode": {
+      "description": "Error codes pertaining to error classes that can be represented in the\nButtplug `Error` message.",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "type": "integer"
+    },
+    "ErrorV0": {
+      "description": "Represents the Buttplug Protocol Error message, as documented in the [Buttplug\nProtocol Spec](https://buttplug-spec.docs.buttplug.io/status.html#error).",
+      "properties": {
+        "ErrorCode": {
+          "$ref": "#/$defs/ErrorCode",
+          "description": "Specifies the class of the error."
+        },
+        "ErrorMessage": {
+          "description": "Description of the error.",
+          "type": "string"
+        },
+        "Id": {
+          "description": "Message Id, used for matching message pairs in remote connection instances.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "ErrorCode",
+        "ErrorMessage"
+      ],
+      "type": "object"
+    },
+    "InputCommandType": {
+      "enum": [
+        "Read",
+        "Subscribe",
+        "Unsubscribe",
+        "read",
+        "subscribe",
+        "unsubscribe"
+      ],
+      "type": "string"
+    },
+    "InputReadingV4": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "FeatureIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Reading": {
+          "$ref": "#/$defs/InputTypeReading"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "FeatureIndex",
+        "Reading"
+      ],
+      "type": "object"
+    },
+    "InputTypeReading": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Battery": {
+              "$ref": "#/$defs/InputValue"
+            }
+          },
+          "required": [
+            "Battery"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Rssi": {
+              "$ref": "#/$defs/InputValue2"
+            }
+          },
+          "required": [
+            "Rssi"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Button": {
+              "$ref": "#/$defs/InputValue"
+            }
+          },
+          "required": [
+            "Button"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Pressure": {
+              "$ref": "#/$defs/InputValue3"
+            }
+          },
+          "required": [
+            "Pressure"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputValue": {
+      "properties": {
+        "Value": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Value"
+      ],
+      "type": "object"
+    },
+    "InputValue2": {
+      "properties": {
+        "Value": {
+          "format": "int8",
+          "maximum": 127,
+          "minimum": -128,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Value"
+      ],
+      "type": "object"
+    },
+    "InputValue3": {
+      "properties": {
+        "Value": {
+          "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Value"
+      ],
+      "type": "object"
+    },
+    "OkV0": {
+      "description": "Ok message, signifying successful response to a command. [Spec link](https://buttplug-spec.docs.buttplug.io/status.html#ok).",
+      "properties": {
+        "Id": {
+          "description": "Message Id, used for matching message pairs in remote connection instances.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "RangeInclusive": {
+      "description": "A range bounded inclusively below and above (`start..=end`).\nUse this instead of `std::ops::RangeInclusive` when directly iterating over the range is not required.\nIt uses less memory and doesn't need special serialization.",
+      "items": {
+        "format": "int32",
+        "maximum": 2147483647,
+        "minimum": -2147483648,
+        "type": "integer"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "ScanningFinishedV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 0,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "ServerInfoV4": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "MaxPingTime": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ProtocolVersionMajor": {
+          "$ref": "#/$defs/ButtplugMessageSpecVersion"
+        },
+        "ProtocolVersionMinor": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ServerName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Id",
+        "ProtocolVersionMajor",
+        "ProtocolVersionMinor",
+        "MaxPingTime",
+        "ServerName"
+      ],
+      "type": "object"
+    },
+    "SmallVecEnumMap_DeviceFeatureInput": {
+      "additionalProperties": false,
+      "properties": {
+        "Battery": {
+          "$ref": "#/$defs/DeviceFeatureInputProperties"
+        },
+        "Button": {
+          "$ref": "#/$defs/DeviceFeatureInputProperties"
+        },
+        "Depth": {
+          "$ref": "#/$defs/DeviceFeatureInputProperties"
+        },
+        "Position": {
+          "$ref": "#/$defs/DeviceFeatureInputProperties"
+        },
+        "Pressure": {
+          "$ref": "#/$defs/DeviceFeatureInputProperties"
+        },
+        "Rssi": {
+          "$ref": "#/$defs/DeviceFeatureInputProperties"
+        }
+      },
+      "type": "object"
+    },
+    "SmallVecEnumMap_DeviceFeatureOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "Constrict": {
+          "$ref": "#/$defs/DeviceFeatureOutputValueProperties"
+        },
+        "HwPositionWithDuration": {
+          "$ref": "#/$defs/DeviceFeatureOutputHwPositionWithDurationProperties"
+        },
+        "Led": {
+          "$ref": "#/$defs/DeviceFeatureOutputValueProperties"
+        },
+        "Oscillate": {
+          "$ref": "#/$defs/DeviceFeatureOutputValueProperties"
+        },
+        "Position": {
+          "$ref": "#/$defs/DeviceFeatureOutputValueProperties"
+        },
+        "Rotate": {
+          "$ref": "#/$defs/DeviceFeatureOutputValueProperties"
+        },
+        "Spray": {
+          "$ref": "#/$defs/DeviceFeatureOutputValueProperties"
+        },
+        "Temperature": {
+          "$ref": "#/$defs/DeviceFeatureOutputValueProperties"
+        },
+        "Vibrate": {
+          "$ref": "#/$defs/DeviceFeatureOutputValueProperties"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/ButtplugServerMessageV4"
+  },
+  "minItems": 1,
+  "title": "Buttplug Protocol v4 Server Messages",
+  "type": "array"
+}

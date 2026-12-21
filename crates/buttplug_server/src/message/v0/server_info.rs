@@ -15,8 +15,10 @@ use getset::{CopyGetters, Getters};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Eq, Clone, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ServerInfoV0 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "MajorVersion")]
   #[getset(get_copy = "pub")]
@@ -67,7 +69,7 @@ impl ServerInfoV0 {
 
 impl ButtplugMessageValidator for ServerInfoV0 {
   fn is_valid(&self) -> Result<(), ButtplugMessageError> {
-    self.is_system_id(self.id)
+    self.is_not_system_id(self.id)
   }
 }
 

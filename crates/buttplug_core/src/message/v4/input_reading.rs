@@ -10,6 +10,7 @@ use getset::{CopyGetters, Getters};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, CopyGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub")]
 pub struct InputValue<T>
 where
@@ -35,6 +36,7 @@ impl From<u8> for InputValue<u8> {
 }
 
 #[derive(Debug, Display, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum InputTypeReading {
   Battery(InputValue<u8>),
   Rssi(InputValue<i8>),
@@ -56,6 +58,7 @@ impl From<InputTypeReading> for InputType {
 // This message can have an Id of 0, as it can be emitted as part of a
 // subscription and won't have a matching task Id in that case.
 #[derive(Debug, Clone, Getters, CopyGetters, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct InputReadingV4 {
   #[serde(rename = "Id")]
   id: u32,

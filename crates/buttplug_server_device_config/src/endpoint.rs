@@ -29,7 +29,7 @@ use core::hash::Hash;
 /// context. These names are used in device configuration and device configuration files, and are expected to
 /// de/serialize to lowercase versions of their names.
 #[repr(u8)]
-#[derive(EnumString, Clone, Debug, PartialEq, Eq, Hash, Display, Copy, FromRepr)]
+#[derive(EnumString, EnumIter, Clone, Debug, PartialEq, Eq, Hash, Display, Copy, FromRepr)]
 #[strum(serialize_all = "lowercase")]
 pub enum Endpoint {
   /// Expect to take commands, when multiple receive endpoints may be available
@@ -170,5 +170,25 @@ impl<'de> Deserialize<'de> for Endpoint {
       Endpoint::from_repr(value)
         .ok_or_else(|| de::Error::custom(format!("invalid endpoint value: {value}")))
     }
+  }
+}
+
+#[cfg(feature = "schema-gen")]
+impl schemars::JsonSchema for Endpoint {
+  fn schema_name() -> std::borrow::Cow<'static, str> {
+    "Endpoint".into()
+  }
+
+  fn schema_id() -> std::borrow::Cow<'static, str> {
+    concat!(module_path!(), "::Endpoint").into()
+  }
+
+  fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    use strum::IntoEnumIterator;
+    let variants: Vec<String> = Endpoint::iter().map(|e| e.to_string()).collect();
+    schemars::json_schema!({
+      "type": "string",
+      "enum": variants
+    })
   }
 }

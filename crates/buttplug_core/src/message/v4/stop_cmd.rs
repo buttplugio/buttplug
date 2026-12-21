@@ -14,8 +14,10 @@ fn mk_true() -> bool {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize, CopyGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(rename_all = "PascalCase")]
 pub struct StopCmdV4 {
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[getset(get_copy = "pub")]
   #[serde(skip_serializing_if = "Option::is_none")]

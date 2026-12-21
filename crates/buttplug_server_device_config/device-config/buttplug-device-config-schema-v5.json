@@ -1,92 +1,714 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Buttplug Device Config Schema",
-  "version": 5,
-  "description": "JSON format for Buttplug Device Config Files.",
-  "components": {
-    "uuid": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BaseConfigFile",
+  "type": "object",
+  "properties": {
+    "protocols": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/ProtocolDefinition"
+      }
     },
-    "endpoint": {
-      "type": "object",
-      "patternProperties": {
-        "^(command|firmware|rx|rxaccel|rxblebattery|rxblemodel|rxpressure|rxtouch|tx|txmode|txshock|txvibrate|txvendorcontrol|whitelist|generic[1-2]?[0-9]|generic3[0-1])$": {
-          "$ref": "#/components/uuid"
-        }
-      },
-      "additionalProperties": false,
-      "minProperties": 1
-    },
-    "btle-definition": {
+    "version": {
+      "$ref": "#/$defs/ConfigVersion"
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "$defs": {
+    "BaseFeatureSettings": {
       "type": "object",
       "properties": {
+        "alt_protocol_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      }
+    },
+    "BluetoothLEManufacturerData": {
+      "type": "object",
+      "properties": {
+        "company": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "data": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "company"
+      ]
+    },
+    "BluetoothLESpecifier": {
+      "description": "Specifier for Bluetooth LE Devices\n\nUsed by protocols for identifying bluetooth devices via their advertisements, as well as\ndefining the services and characteristics they are expected to have.",
+      "type": "object",
+      "properties": {
+        "advertised_services": {
+          "description": "Set of expected advertised services for this device.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
+        },
+        "manufacturer_data": {
+          "description": "Array of possible manufacturer data values.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/BluetoothLEManufacturerData"
+          }
+        },
         "names": {
+          "description": "Set of expected advertised names for this device.",
           "type": "array",
           "items": {
             "type": "string"
-          },
-          "minItems": 1
-        },
-        "manufacturer_data": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "company": {
-                "type": "integer"
-              },
-              "expected_length": {
-                "type": "integer"
-              },
-              "data": {
-                "type": "array",
-                "items": {
-                  "type": "integer"
-                }
-              }
-            },
-            "required": [
-              "company"
-            ]
-          }
-        },
-        "advertised_services": {
-          "type": "array",
-          "items": {
-            "$ref": "#/components/uuid"
           }
         },
         "services": {
+          "description": "Services we expect the device may have. More services may be listed in a specifier than any\none device may have, but we expect at least one to be matched by a device in order to consider\nthe device part of the protocol that has this specifier.",
           "type": "object",
-          "patternProperties": {
-            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$": {
-              "$ref": "#/components/endpoint"
-            }
-          },
-          "minProperties": 1,
-          "additionalProperties": false
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "firmware": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic0": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic1": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic10": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic11": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic12": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic13": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic14": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic15": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic16": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic17": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic18": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic19": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic2": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic20": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic21": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic22": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic23": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic24": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic25": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic26": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic27": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic28": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic29": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic3": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic30": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic31": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic4": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic5": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic6": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic7": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic8": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "generic9": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rx": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rxaccel": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rxblebattery": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rxblemodel": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rxpressure": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rxtouch": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "tx": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "txmode": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "txshock": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "txvendorcontrol": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "txvibrate": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "whitelist": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
-      "additionalProperties": false,
       "required": [
         "names",
         "services"
       ]
     },
-    "websocket-definition": {
+    "ConfigBaseDeviceDefinition": {
       "type": "object",
       "properties": {
+        "features": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ConfigBaseDeviceFeature"
+          }
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "identifier": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "message_gap_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "name": {
+          "description": "Given name of the device this instance represents.",
           "type": "string"
+        },
+        "protocol_variant": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
-      "additionalProperties": false,
       "required": [
-        "name"
+        "name",
+        "id"
       ]
     },
-    "simulated-definition": {
+    "ConfigBaseDeviceFeature": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "feature_settings": {
+          "$ref": "#/$defs/BaseFeatureSettings"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "index": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "input": {
+          "$ref": "#/$defs/SmallVecEnumMap_ServerDeviceFeatureInput"
+        },
+        "output": {
+          "$ref": "#/$defs/SmallVecEnumMap_ServerDeviceFeatureOutput"
+        }
+      },
+      "required": [
+        "index",
+        "id"
+      ]
+    },
+    "ConfigVersion": {
+      "type": "object",
+      "properties": {
+        "major": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "minor": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "major",
+        "minor"
+      ]
+    },
+    "InputCommandType": {
+      "type": "string",
+      "enum": [
+        "Read",
+        "Subscribe",
+        "Unsubscribe",
+        "read",
+        "subscribe",
+        "unsubscribe"
+      ]
+    },
+    "LovenseConnectServiceSpecifier": {
+      "description": "Specifier for Lovense Connect Service devices\n\nNetwork based services, has no attributes because the Lovense Connect Service device communication manager\nhandles all device discovery and identification itself.",
+      "type": "object",
+      "properties": {
+        "exists": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exists"
+      ]
+    },
+    "ProtocolCommunicationSpecifier": {
+      "description": "Enum that covers all types of communication specifiers.\n\nAllows generalization of specifiers to handle checking for equality. Used for testing newly discovered\ndevices against the list of known devices for a protocol.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "btle": {
+              "$ref": "#/$defs/BluetoothLESpecifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "btle"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "hid": {
+              "$ref": "#/$defs/VIDPIDSpecifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "hid"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "usb": {
+              "$ref": "#/$defs/VIDPIDSpecifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "usb"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "serial": {
+              "$ref": "#/$defs/SerialSpecifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "serial"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdl-gamepad": {
+              "$ref": "#/$defs/SdlGamepadSpecifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "sdl-gamepad"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lovense_connect_service": {
+              "$ref": "#/$defs/LovenseConnectServiceSpecifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "lovense_connect_service"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "websocket": {
+              "$ref": "#/$defs/WebsocketSpecifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "websocket"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "simulated": {
+              "$ref": "#/$defs/SimulatedSpecifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "simulated"
+          ]
+        }
+      ]
+    },
+    "ProtocolDefinition": {
+      "type": "object",
+      "properties": {
+        "communication": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ProtocolCommunicationSpecifier"
+              },
+              {
+                "type": "object",
+                "maxProperties": 1,
+                "minProperties": 1,
+                "propertyNames": {
+                  "not": {
+                    "enum": [
+                      "btle",
+                      "hid",
+                      "usb",
+                      "serial",
+                      "sdl-gamepad",
+                      "lovense_connect_service",
+                      "websocket",
+                      "simulated"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "configurations": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ConfigBaseDeviceDefinition"
+          }
+        },
+        "defaults": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfigBaseDeviceDefinition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "RangeInclusive": {
+      "description": "A range bounded inclusively below and above (`start..=end`).\nUse this instead of `std::ops::RangeInclusive` when directly iterating over the range is not required.\nIt uses less memory and doesn't need special serialization.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "maxItems": 2,
+      "minItems": 2
+    },
+    "RangeWithLimit": {
+      "description": "Holds a combination of ranges. Base range is defined in the base device config, user range is\ndefined by the user later to be a sub-range of the base range. User range only stores in u32,\nranges with negatives (i.e. rotate with direction) are considered to be symettric around 0, we\nlet the system handle that conversion.",
+      "$ref": "#/$defs/RangeInclusive"
+    },
+    "SdlGamepadSpecifier": {
+      "description": "Specifier for SDL3 gamepad devices\n\nCross-platform gamepad rumble via SDL3. Has no attributes because the\nSDL gamepad device communication manager handles all device discovery and\nidentification itself, using SDL3 instance IDs as addresses.",
+      "type": "object",
+      "properties": {
+        "exists": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exists"
+      ]
+    },
+    "SerialSpecifier": {
+      "description": "Specifier for Serial devices\n\nHandles serial port device identification (via port names) and configuration.",
+      "type": "object",
+      "properties": {
+        "baud_rate": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "data_bits": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "parity": {
+          "type": "string",
+          "maxLength": 1,
+          "minLength": 1
+        },
+        "port": {
+          "type": "string"
+        },
+        "stop_bits": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "baud_rate",
+        "data_bits",
+        "stop_bits",
+        "parity",
+        "port"
+      ]
+    },
+    "ServerDeviceFeatureInputProperties": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InputCommandType"
+          }
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RangeInclusive"
+          }
+        }
+      },
+      "required": [
+        "value",
+        "command"
+      ]
+    },
+    "ServerDeviceFeatureOutputHwPositionWithDurationProperties": {
+      "type": "object",
+      "properties": {
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "duration": {
+          "$ref": "#/$defs/RangeWithLimit"
+        },
+        "reverse_position": {
+          "type": "boolean",
+          "default": false
+        },
+        "value": {
+          "$ref": "#/$defs/RangeWithLimit"
+        }
+      },
+      "required": [
+        "value",
+        "duration"
+      ]
+    },
+    "ServerDeviceFeatureOutputPositionProperties": {
+      "type": "object",
+      "properties": {
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "reverse_position": {
+          "type": "boolean",
+          "default": false
+        },
+        "value": {
+          "$ref": "#/$defs/RangeWithLimit"
+        }
+      },
+      "required": [
+        "value"
+      ]
+    },
+    "ServerDeviceFeatureOutputValueProperties": {
+      "type": "object",
+      "properties": {
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "value": {
+          "$ref": "#/$defs/RangeWithLimit"
+        }
+      },
+      "required": [
+        "value"
+      ]
+    },
+    "SimulatedSpecifier": {
+      "description": "Specifier for Simulated Device Manager devices\n\nUsed for simulated devices that match archetype names without requiring real hardware.",
       "type": "object",
       "properties": {
         "names": {
@@ -94,555 +716,117 @@
           "items": {
             "type": "string"
           },
-          "minItems": 1
+          "uniqueItems": true
         }
       },
-      "additionalProperties": false,
       "required": [
         "names"
       ]
     },
-    "serial-definition": {
+    "SmallVecEnumMap_ServerDeviceFeatureInput": {
       "type": "object",
       "properties": {
-        "port": {
-          "type": "string"
+        "battery": {
+          "$ref": "#/$defs/ServerDeviceFeatureInputProperties"
         },
-        "baud_rate": {
-          "type": "integer"
+        "button": {
+          "$ref": "#/$defs/ServerDeviceFeatureInputProperties"
         },
-        "data_bits": {
-          "type": "integer"
+        "depth": {
+          "$ref": "#/$defs/ServerDeviceFeatureInputProperties"
         },
-        "parity": {
-          "type": "string"
+        "position": {
+          "$ref": "#/$defs/ServerDeviceFeatureInputProperties"
         },
-        "stop_bits": {
-          "type": "integer"
+        "pressure": {
+          "$ref": "#/$defs/ServerDeviceFeatureInputProperties"
+        },
+        "rssi": {
+          "$ref": "#/$defs/ServerDeviceFeatureInputProperties"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SmallVecEnumMap_ServerDeviceFeatureOutput": {
+      "type": "object",
+      "properties": {
+        "constrict": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputValueProperties"
+        },
+        "hw_position_with_duration": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputHwPositionWithDurationProperties"
+        },
+        "led": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputValueProperties"
+        },
+        "oscillate": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputValueProperties"
+        },
+        "position": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputPositionProperties"
+        },
+        "rotate": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputValueProperties"
+        },
+        "spray": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputValueProperties"
+        },
+        "temperature": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputValueProperties"
+        },
+        "vibrate": {
+          "$ref": "#/$defs/ServerDeviceFeatureOutputValueProperties"
+        }
+      },
+      "additionalProperties": false
+    },
+    "VIDPIDPair": {
+      "type": "object",
+      "properties": {
+        "product_id": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "vendor_id": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
         }
       },
       "required": [
-        "port",
-        "baud_rate",
-        "data_bits",
-        "parity",
-        "stop_bits"
-      ],
-      "additionalProperties": false
+        "vendor_id",
+        "product_id"
+      ]
     },
-    "sdl-gamepad-definition": {
-      "type": "object",
-      "properties": {
-        "exists": {
-          "type": "boolean"
-        }
-      }
-    },
-    "lovense-connect-service-definition": {
-      "type": "object",
-      "properties": {
-        "exists": {
-          "type": "boolean"
-        }
-      }
-    },
-    "usb-definition": {
+    "VIDPIDSpecifier": {
+      "description": "Specifier for HID (USB, Bluetooth) devices\n\nHandles devices managed by the operating system's HID manager.",
       "type": "object",
       "properties": {
         "pairs": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "vendor_id": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 65535
-              },
-              "product_id": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 65535
-              }
-            },
-            "required": [
-              "vendor_id",
-              "product_id"
-            ],
-            "additionalProperties": false
-          },
-          "minItems": 1
+            "$ref": "#/$defs/VIDPIDPair"
+          }
         }
       },
       "required": [
         "pairs"
       ]
     },
-    "value-range": {
-      "description": "Specifies the range of steps to use for a device. Devices will use the low end value as a stop.",
-      "type": "array",
-      "items": {
-        "type": "integer"
-      },
-      "minItems": 2,
-      "maxItems": 2
-    },
-    "features": {
-      "type": "array",
-      "description": "Attributes for device messages.",
-      "items": {
-        "type": "object",
-        "properties": {
-          "index": {
-            "type": "number",
-            "minimum": 0
-          },
-          "description": {
-            "type": "string"
-          },
-          "id": {
-            "$ref": "#/components/uuid"
-          },
-          "output": {
-            "type": "object",
-            "patternProperties": {
-              "^(vibrate|rotate|oscillate|constrict|spray|position|temperature|led)$": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "$ref": "#/components/value-range"
-                  }
-                },
-                "required": [
-                  "value"
-                ]
-              },
-              "^hw_position_with_duration$": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "$ref": "#/components/value-range"
-                  },
-                  "duration": {
-                    "$ref": "#/components/value-range"
-                  }
-                },
-                "value": [
-                  "value",
-                  "duration"
-                ]
-              }
-            }
-          },
-          "input": {
-            "type": "object",
-            "patternProperties": {
-              "^(battery|rssi|pressure)$": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/value-range"
-                    },
-                    "minItems": 1
-                  },
-                  "command": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^(Read|Subscribe)$"
-                    }
-                  }
-                },
-                "required": [
-                  "value",
-                  "command"
-                ],
-                "additionalProperties": false
-              }
-            }
-          },
-          "feature_settings": {
-            "type": "object",
-            "properties": {
-              "alt_protocol_index": {
-                "type": "number"
-              }
-            }
-          }
-        },
-        "required": [
-          "index",
-          "id"
-        ],
-        "additionalProperties": false
-      }
-    },
-    "user-config-features": {
-      "type": "array",
-      "description": "Attributes for device messages, with additional customization for user configs.",
-      "items": {
-        "type": "object",
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "id": {
-            "$ref": "#/components/uuid"
-          },
-          "base_id": {
-            "$ref": "#/components/uuid"
-          },
-          "output": {
-            "type": "object",
-            "patternProperties": {
-              "^(vibrate|rotate|oscillate|constrict|spray|temperature|led)$": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "$ref": "#/components/value-range"
-                  },
-                  "disabled": {
-                    "type": "boolean"
-                  }
-                }
-              },
-              "^position$": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "$ref": "#/components/value-range"
-                  },
-                  "reverse": {
-                    "type": "boolean"
-                  },
-                  "disabled": {
-                    "type": "boolean"
-                  }
-                }
-              },
-              "^hw_position_with_duration$": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "$ref": "#/components/value-range"
-                  },
-                  "duration": {
-                    "$ref": "#/components/value-range"
-                  },
-                  "reverse": {
-                    "type": "boolean"
-                  },
-                  "disabled": {
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "required": [
-          "base_id",
-          "id"
-        ],
-        "additionalProperties": false
-      }
-    },
-    "user-config-customization": {
-      "type": "object",
-      "properties": {
-        "allow": {
-          "type": "boolean"
-        },
-        "deny": {
-          "type": "boolean"
-        },
-        "display_name": {
-          "type": "string"
-        },
-        "index": {
-          "type": "integer"
-        },
-        "message_gap_ms": {
-          "type": "integer",
-          "min": 0
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "allow",
-        "deny",
-        "index"
-      ]
-    },
-    "defaults-definition": {
+    "WebsocketSpecifier": {
+      "description": "Specifier for Websocket Device Manager devices\n\nThe websocket device manager is a network based manager, so we have no info other than possibly\na device name that is provided as part of the connection handshake.",
       "type": "object",
       "properties": {
         "name": {
           "type": "string"
-        },
-        "id": {
-          "$ref": "#/components/uuid"
-        },
-        "protocol_variant": {
-          "type": "string"
-        },
-        "features": {
-          "$ref": "#/components/features"
         }
       },
       "required": [
-        "name",
-        "features",
-        "id"
+        "name"
       ]
-    },
-    "configurations-definition": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "identifier": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "minItems": 1
-          },
-          "name": {
-            "type": "string"
-          },
-          "id": {
-            "$ref": "#/components/uuid"
-          },
-          "protocol_variant": {
-            "type": "string"
-          },
-          "features": {
-            "$ref": "#/components/features"
-          }
-        },
-        "required": [
-          "name",
-          "identifier",
-          "id"
-        ],
-        "additionalProperties": false
-      },
-      "minItems": 1
     }
-  },
-  "type": "object",
-  "properties": {
-    "version": {
-      "description": "Version of the device configuration file.",
-      "type": "object",
-      "properties": {
-        "major": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "minor": {
-          "type": "integer",
-          "minimum": 0
-        }
-      }
-    },
-    "protocols": {
-      "type": "object",
-      "patternProperties": {
-        "^.*$": {
-          "type": "object",
-          "properties": {
-            "communication": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "btle": {
-                    "$ref": "#/components/btle-definition"
-                  },
-                  "serial": {
-                    "$ref": "#/components/serial-definition"
-                  },
-                  "websocket": {
-                    "$ref": "#/components/websocket-definition"
-                  },
-                  "usb": {
-                    "$ref": "#/components/usb-definition"
-                  },
-                  "hid": {
-                    "$ref": "#/components/usb-definition"
-                  },
-                  "sdl-gamepad": {
-                    "$ref": "#/components/sdl-gamepad-definition"
-                  },
-                  "lovense_connect_service": {
-                    "$ref": "#/components/lovense-connect-service-definition"
-                  },
-                  "simulated": {
-                    "$ref": "#/components/simulated-definition"
-                  }
-                }
-              },
-              "maxProperties": 1
-            },
-            "defaults": {
-              "$ref": "#/components/defaults-definition"
-            },
-            "configurations": {
-              "$ref": "#/components/configurations-definition"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    "user_configs": {
-      "type": "object",
-      "properties": {
-        "protocols": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {
-              "type": "object",
-              "properties": {
-                "communication": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "btle": {
-                        "$ref": "#/components/btle-definition"
-                      },
-                      "serial": {
-                        "$ref": "#/components/serial-definition"
-                      },
-                      "websocket": {
-                        "$ref": "#/components/websocket-definition"
-                      },
-                      "usb": {
-                        "$ref": "#/components/usb-definition"
-                      },
-                      "hid": {
-                        "$ref": "#/components/usb-definition"
-                      },
-                      "sdl-gamepad": {
-                        "$ref": "#/components/sdl-gamepad-definition"
-                      },
-                      "lovense_connect_service": {
-                        "$ref": "#/components/lovense-connect-service-definition"
-                      },
-                      "simulated": {
-                        "$ref": "#/components/simulated-definition"
-                      }
-                    }
-                  },
-                  "maxProperties": 1
-                },
-                "devices": {
-                  "type": "object",
-                  "properties": {
-                    "configurations": {
-                      "$ref": "#/components/configurations-definition"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "additionalProperties": false
-        },
-        "devices": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "identifier": {
-                "type": "object",
-                "properties": {
-                  "address": {
-                    "type": "string"
-                  },
-                  "protocol": {
-                    "type": "string"
-                  },
-                  "identifier": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false,
-                "required": [
-                  "address",
-                  "protocol"
-                ]
-              },
-              "config": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "id": {
-                    "$ref": "#/components/uuid"
-                  },
-                  "base_id": {
-                    "$ref": "#/components/uuid"
-                  },
-                  "features": {
-                    "$ref": "#/components/user-config-features"
-                  },
-                  "user_config": {
-                    "$ref": "#/components/user-config-customization"
-                  }
-                },
-                "required": [
-                  "id",
-                  "base_id",
-                  "features",
-                  "user_config"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "additionalProperties": false,
-            "required": [
-              "identifier",
-              "config"
-            ]
-          }
-        },
-        "simulated_devices": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "identifier": {
-                "type": "string"
-              },
-              "display_name": {
-                "type": "string"
-              },
-              "address": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "identifier",
-              "address"
-            ],
-            "additionalProperties": false
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    "additionalProperties": false
-  },
-  "required": [
-    "version"
-  ],
-  "maxProperties": 2,
-  "additionalProperties": false
+  }
 }

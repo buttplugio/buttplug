@@ -1,0 +1,648 @@
+{
+  "$defs": {
+    "ButtplugClientMessageV3": {
+      "description": "Represents all client-to-server messages in v3 of the Buttplug Spec",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "RequestServerInfo": {
+              "$ref": "#/$defs/RequestServerInfoV1"
+            }
+          },
+          "required": [
+            "RequestServerInfo"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Ping": {
+              "$ref": "#/$defs/PingV0"
+            }
+          },
+          "required": [
+            "Ping"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StartScanning": {
+              "$ref": "#/$defs/StartScanningV0"
+            }
+          },
+          "required": [
+            "StartScanning"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StopScanning": {
+              "$ref": "#/$defs/StopScanningV0"
+            }
+          },
+          "required": [
+            "StopScanning"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "RequestDeviceList": {
+              "$ref": "#/$defs/RequestDeviceListV0"
+            }
+          },
+          "required": [
+            "RequestDeviceList"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StopAllDevices": {
+              "$ref": "#/$defs/StopAllDevicesV0"
+            }
+          },
+          "required": [
+            "StopAllDevices"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "VibrateCmd": {
+              "$ref": "#/$defs/VibrateCmdV1"
+            }
+          },
+          "required": [
+            "VibrateCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "LinearCmd": {
+              "$ref": "#/$defs/LinearCmdV1"
+            }
+          },
+          "required": [
+            "LinearCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "RotateCmd": {
+              "$ref": "#/$defs/RotateCmdV1"
+            }
+          },
+          "required": [
+            "RotateCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StopDeviceCmd": {
+              "$ref": "#/$defs/StopDeviceCmdV0"
+            }
+          },
+          "required": [
+            "StopDeviceCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ScalarCmd": {
+              "$ref": "#/$defs/ScalarCmdV3"
+            }
+          },
+          "required": [
+            "ScalarCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "SensorReadCmd": {
+              "$ref": "#/$defs/SensorReadCmdV3"
+            }
+          },
+          "required": [
+            "SensorReadCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "SensorSubscribeCmd": {
+              "$ref": "#/$defs/SensorSubscribeCmdV3"
+            }
+          },
+          "required": [
+            "SensorSubscribeCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "SensorUnsubscribeCmd": {
+              "$ref": "#/$defs/SensorUnsubscribeCmdV3"
+            }
+          },
+          "required": [
+            "SensorUnsubscribeCmd"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ButtplugMessageSpecVersion": {
+      "description": "Enum of possible [Buttplug Message\nSpec](https://buttplug-spec.docs.buttplug.io) versions.",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "type": "integer"
+    },
+    "InputType": {
+      "description": "Auto-generated discriminant enum variants",
+      "enum": [
+        "Battery",
+        "Rssi",
+        "Button",
+        "Pressure",
+        "Depth",
+        "Position"
+      ],
+      "type": "string"
+    },
+    "LinearCmdV1": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "Vectors": {
+          "items": {
+            "$ref": "#/$defs/VectorSubcommandV1"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "Vectors"
+      ],
+      "type": "object"
+    },
+    "OutputType": {
+      "description": "Auto-generated discriminant enum variants",
+      "enum": [
+        "Vibrate",
+        "Rotate",
+        "Oscillate",
+        "Constrict",
+        "Temperature",
+        "Led",
+        "Position",
+        "HwPositionWithDuration",
+        "Spray"
+      ],
+      "type": "string"
+    },
+    "PingV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "RequestDeviceListV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "RequestServerInfoV1": {
+      "properties": {
+        "ClientName": {
+          "type": "string"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "MessageVersion": {
+          "$ref": "#/$defs/ButtplugMessageSpecVersion",
+          "default": 0
+        }
+      },
+      "required": [
+        "Id",
+        "ClientName"
+      ],
+      "type": "object"
+    },
+    "RotateCmdV1": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "Rotations": {
+          "items": {
+            "$ref": "#/$defs/RotationSubcommandV1"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "Rotations"
+      ],
+      "type": "object"
+    },
+    "RotationSubcommandV1": {
+      "properties": {
+        "Clockwise": {
+          "type": "boolean"
+        },
+        "Index": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Speed": {
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "Index",
+        "Speed",
+        "Clockwise"
+      ],
+      "type": "object"
+    },
+    "ScalarCmdV3": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "Scalars": {
+          "items": {
+            "$ref": "#/$defs/ScalarSubcommandV3"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "Scalars"
+      ],
+      "type": "object"
+    },
+    "ScalarSubcommandV3": {
+      "description": "Generic command for setting a level (single magnitude value) of a device feature.",
+      "properties": {
+        "ActuatorType": {
+          "$ref": "#/$defs/OutputType"
+        },
+        "Index": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Scalar": {
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "Index",
+        "Scalar",
+        "ActuatorType"
+      ],
+      "type": "object"
+    },
+    "SensorReadCmdV3": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "SensorIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "SensorType": {
+          "$ref": "#/$defs/InputType"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "SensorIndex",
+        "SensorType"
+      ],
+      "type": "object"
+    },
+    "SensorSubscribeCmdV3": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "SensorIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "SensorType": {
+          "$ref": "#/$defs/InputType"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "SensorIndex",
+        "SensorType"
+      ],
+      "type": "object"
+    },
+    "SensorUnsubscribeCmdV3": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "SensorIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "SensorType": {
+          "$ref": "#/$defs/InputType"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "SensorIndex",
+        "SensorType"
+      ],
+      "type": "object"
+    },
+    "StartScanningV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "StopAllDevicesV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "StopDeviceCmdV0": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex"
+      ],
+      "type": "object"
+    },
+    "StopScanningV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "VectorSubcommandV1": {
+      "description": "Move device to a certain position in a certain amount of time",
+      "properties": {
+        "Duration": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Index": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Position": {
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "Index",
+        "Duration",
+        "Position"
+      ],
+      "type": "object"
+    },
+    "VibrateCmdV1": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "Speeds": {
+          "items": {
+            "$ref": "#/$defs/VibrateSubcommandV1"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "Speeds"
+      ],
+      "type": "object"
+    },
+    "VibrateSubcommandV1": {
+      "properties": {
+        "Index": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Speed": {
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "Index",
+        "Speed"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/ButtplugClientMessageV3"
+  },
+  "minItems": 1,
+  "title": "Buttplug Protocol v3 Client Messages",
+  "type": "array"
+}

@@ -28,9 +28,29 @@ pub enum InputCommandType {
   Unsubscribe,
 }
 
+#[cfg(feature = "schema-gen")]
+impl schemars::JsonSchema for InputCommandType {
+  fn schema_name() -> std::borrow::Cow<'static, str> {
+    "InputCommandType".into()
+  }
+
+  fn schema_id() -> std::borrow::Cow<'static, str> {
+    format!("{}::InputCommandType", module_path!()).into()
+  }
+
+  fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+      "type": "string",
+      "enum": ["Read", "Subscribe", "Unsubscribe", "read", "subscribe", "unsubscribe"]
+    })
+  }
+}
+
 #[derive(Debug, PartialEq, Eq, Clone, Copy, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct InputCmdV4 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,

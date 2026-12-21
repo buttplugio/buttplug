@@ -13,11 +13,13 @@ pub use getset::{CopyGetters, Getters};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub")]
 pub struct RotationSubcommandV1 {
   #[serde(rename = "Index")]
   index: u32,
   #[serde(rename = "Speed")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0.0, max = 1.0)))]
   speed: f64,
   #[serde(rename = "Clockwise")]
   clockwise: bool,
@@ -34,14 +36,17 @@ impl RotationSubcommandV1 {
 }
 
 #[derive(Debug, PartialEq, Clone, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct RotateCmdV1 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,
   #[getset(get = "pub")]
   #[serde(rename = "Rotations")]
   #[getset(get = "pub")]
+  #[cfg_attr(feature = "schema-gen", schemars(length(min = 1)))]
   rotations: Vec<RotationSubcommandV1>,
 }
 
@@ -76,6 +81,11 @@ impl ButtplugDeviceMessage for RotateCmdV1 {
 impl ButtplugMessageValidator for RotateCmdV1 {
   fn is_valid(&self) -> Result<(), ButtplugMessageError> {
     self.is_not_system_id(self.id)?;
+    if self.rotations.is_empty() {
+      return Err(ButtplugMessageError::InvalidMessageContents(
+        "RotateCmd must contain at least one rotation subcommand.".to_owned(),
+      ));
+    }
     for rotation in &self.rotations {
       self.is_in_command_range(
         rotation.speed,

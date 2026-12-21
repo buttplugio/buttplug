@@ -36,6 +36,7 @@ use super::{BatteryLevelCmdV2, BatteryLevelReadingV2, DeviceAddedV2, DeviceListV
 
 /// Represents all client-to-server messages in v2 of the Buttplug Spec
 #[derive(Debug, Clone, PartialEq, derive_more::From, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugClientMessageV2 {
   // Handshake messages
   RequestServerInfo(RequestServerInfoV1),
@@ -112,6 +113,7 @@ impl TryFrom<ButtplugClientMessageV1> for ButtplugClientMessageV2 {
 
 /// Represents all server-to-client messages in v2 of the Buttplug Spec
 #[derive(Debug, Clone, PartialEq, derive_more::From, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugServerMessageV2 {
   // Status messages
   Ok(OkV0),
@@ -162,6 +164,7 @@ impl From<ButtplugServerMessageV2> for ButtplugServerMessageV1 {
 }
 
 #[derive(Copy, Debug, Clone, PartialEq, Eq, Hash, Display, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugDeviceMessageNameV2 {
   LinearCmd,
   RotateCmd,

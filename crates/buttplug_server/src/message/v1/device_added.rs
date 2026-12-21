@@ -18,8 +18,10 @@ use getset::{CopyGetters, Getters};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct DeviceAddedV1 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0, max = 0)))]
   pub(in crate::message) id: u32,
   #[serde(rename = "DeviceIndex")]
   #[getset(get_copy = "pub")]

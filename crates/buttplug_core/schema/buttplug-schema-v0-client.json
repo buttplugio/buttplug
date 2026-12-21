@@ -1,0 +1,355 @@
+{
+  "$defs": {
+    "ButtplugClientMessageV0": {
+      "description": "Represents all client-to-server messages in v0 of the Buttplug Spec",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Ping": {
+              "$ref": "#/$defs/PingV0"
+            }
+          },
+          "required": [
+            "Ping"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "RequestServerInfo": {
+              "$ref": "#/$defs/RequestServerInfoV1"
+            }
+          },
+          "required": [
+            "RequestServerInfo"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StartScanning": {
+              "$ref": "#/$defs/StartScanningV0"
+            }
+          },
+          "required": [
+            "StartScanning"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StopScanning": {
+              "$ref": "#/$defs/StopScanningV0"
+            }
+          },
+          "required": [
+            "StopScanning"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "RequestDeviceList": {
+              "$ref": "#/$defs/RequestDeviceListV0"
+            }
+          },
+          "required": [
+            "RequestDeviceList"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StopAllDevices": {
+              "$ref": "#/$defs/StopAllDevicesV0"
+            }
+          },
+          "required": [
+            "StopAllDevices"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StopDeviceCmd": {
+              "$ref": "#/$defs/StopDeviceCmdV0"
+            }
+          },
+          "required": [
+            "StopDeviceCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "SingleMotorVibrateCmd": {
+              "$ref": "#/$defs/SingleMotorVibrateCmdV0"
+            }
+          },
+          "required": [
+            "SingleMotorVibrateCmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "FleshlightLaunchFW12Cmd": {
+              "$ref": "#/$defs/FleshlightLaunchFW12CmdV0"
+            }
+          },
+          "required": [
+            "FleshlightLaunchFW12Cmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "VorzeA10CycloneCmd": {
+              "$ref": "#/$defs/VorzeA10CycloneCmdV0"
+            }
+          },
+          "required": [
+            "VorzeA10CycloneCmd"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ButtplugMessageSpecVersion": {
+      "description": "Enum of possible [Buttplug Message\nSpec](https://buttplug-spec.docs.buttplug.io) versions.",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "type": "integer"
+    },
+    "FleshlightLaunchFW12CmdV0": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "Position": {
+          "format": "uint8",
+          "maximum": 99,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Speed": {
+          "format": "uint8",
+          "maximum": 99,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "Position",
+        "Speed"
+      ],
+      "type": "object"
+    },
+    "PingV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "RequestDeviceListV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "RequestServerInfoV1": {
+      "properties": {
+        "ClientName": {
+          "type": "string"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "MessageVersion": {
+          "$ref": "#/$defs/ButtplugMessageSpecVersion",
+          "default": 0
+        }
+      },
+      "required": [
+        "Id",
+        "ClientName"
+      ],
+      "type": "object"
+    },
+    "SingleMotorVibrateCmdV0": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "Speed": {
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "Speed"
+      ],
+      "type": "object"
+    },
+    "StartScanningV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "StopAllDevicesV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "StopDeviceCmdV0": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex"
+      ],
+      "type": "object"
+    },
+    "StopScanningV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "VorzeA10CycloneCmdV0": {
+      "properties": {
+        "Clockwise": {
+          "type": "boolean"
+        },
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "Speed": {
+          "format": "uint32",
+          "maximum": 99,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "Speed",
+        "Clockwise"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/ButtplugClientMessageV0"
+  },
+  "minItems": 1,
+  "title": "Buttplug Protocol v0 Client Messages",
+  "type": "array"
+}

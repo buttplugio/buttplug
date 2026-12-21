@@ -56,6 +56,8 @@ jobs:
       run: cargo build
     - name: Run tests
       run: cargo test
+    - name: Run schema-gen tests
+      run: cargo test -p buttplug_core -p buttplug_server -p buttplug_server_device_config --features schema-gen
     # Only run doc gen on windows. It has the most code to build anyways, all other projects are a subset of it.
     - name: Run doc gen
       if: startsWith(matrix.os, 'windows')

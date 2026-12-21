@@ -489,3 +489,52 @@ where
     Err(serde::de::Error::custom(UNSUPPORTED))
   }
 }
+
+#[cfg(feature = "schema-gen")]
+impl<V, const N: usize> schemars::JsonSchema for SmallVecEnumMap<V, N>
+where
+  V: schemars::JsonSchema,
+{
+  fn schema_name() -> std::borrow::Cow<'static, str> {
+    format!("SmallVecEnumMap_{}", V::schema_name()).into()
+  }
+
+  fn schema_id() -> std::borrow::Cow<'static, str> {
+    format!("{}::SmallVecEnumMap<{}>", module_path!(), V::schema_id()).into()
+  }
+
+  fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    let variant_schema = V::json_schema(generator);
+    let mut properties = serde_json::Map::new();
+
+    let extract_props =
+      |obj: &serde_json::Map<String, serde_json::Value>,
+       out: &mut serde_json::Map<String, serde_json::Value>| {
+        if let Some(props) = obj.get("properties").and_then(serde_json::Value::as_object) {
+          for (k, v) in props {
+            out.insert(k.clone(), v.clone());
+          }
+        }
+      };
+
+    if let Some(branches) = variant_schema
+      .get("oneOf")
+      .or_else(|| variant_schema.get("anyOf"))
+      .and_then(serde_json::Value::as_array)
+    {
+      for branch in branches {
+        if let Some(obj) = branch.as_object() {
+          extract_props(obj, &mut properties);
+        }
+      }
+    } else if let Some(obj) = variant_schema.as_object() {
+      extract_props(obj, &mut properties);
+    }
+
+    schemars::json_schema!({
+      "type": "object",
+      "properties": properties,
+      "additionalProperties": false
+    })
+  }
+}

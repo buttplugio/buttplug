@@ -8,23 +8,26 @@
 use super::ButtplugSerializerError;
 use crate::{
   errors::{ButtplugError, ButtplugMessageError},
-  message::{ButtplugMessage, ButtplugMessageFinalizer, ErrorV0},
+  message::{ButtplugMessage, ButtplugMessageFinalizer, ButtplugMessageValidator, ErrorV0},
 };
-use jsonschema::Validator;
 use serde::{Deserialize, Serialize};
-use serde_json::{Deserializer, Value};
-use std::fmt::{Debug, Display};
+use serde_json::Deserializer;
+use std::fmt::Debug;
 
-static MESSAGE_JSON_SCHEMA: &str = include_str!("../../../schema/buttplug-schema.json");
+struct TrackedMessageBatch<T>(Result<Vec<T>, String>);
 
-/// Creates a `jsonschema` validator using the built-in Buttplug message schema.
-pub fn create_message_validator() -> Validator {
-  // SAFETY: MESSAGE_JSON_SCHEMA is embedded at compile time via include_str!() and validated by
-  // build.rs before compilation. These expects can only fail if there's a build/packaging error,
-  // not at runtime.
-  let schema: serde_json::Value = serde_json::from_str(MESSAGE_JSON_SCHEMA)
-    .expect("schema must be valid JSON (validated by build.rs)");
-  Validator::new(&schema).expect("schema must be valid JSON Schema (validated by build.rs)")
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for TrackedMessageBatch<T> {
+  fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+  where
+    D: serde::Deserializer<'de>,
+  {
+    let mut track = serde_path_to_error::Track::new();
+    let path_de = serde_path_to_error::Deserializer::new(deserializer, &mut track);
+    match Vec::<T>::deserialize(path_de) {
+      Ok(msgs) => Ok(TrackedMessageBatch(Ok(msgs))),
+      Err(err) => Ok(TrackedMessageBatch(Err(format!("{}: {err}", track.path())))),
+    }
+  }
 }
 
 /// Returns the message as a string in Buttplug JSON Protocol format.
@@ -38,69 +41,66 @@ where
   serde_json::to_string(&[&msg]).expect("ButtplugMessage types are always serializable")
 }
 
-pub fn vec_to_protocol_json<T>(validator: &Validator, msg: &[T]) -> Result<String, ErrorV0>
+pub fn vec_to_protocol_json<T>(msg: &[T]) -> Result<String, ErrorV0>
 where
   T: ButtplugMessage + Serialize + Deserialize<'static> + Debug,
 {
-  let return_error_msg = |e: &dyn Display| {
+  serde_json::to_string(msg).map_err(|e| {
     let err = ButtplugMessageError::MessageSerializationError(
       ButtplugSerializerError::JsonSerializerError(e.to_string()),
     );
     // Just return the error message. For the server, we'll need to wrap it. For the client, we'll just die.
     ErrorV0::from(ButtplugError::from(err))
-  };
-  let val = serde_json::to_value(msg).map_err(|e| return_error_msg(&e))?;
-  validator.validate(&val).map_err(|e| return_error_msg(&e))?;
-  serde_json::to_string(&val).map_err(|e| return_error_msg(&e))
+  })
 }
 
-pub fn deserialize_to_message<T>(
-  validator: Option<&Validator>,
-  msg_str: &str,
-) -> Result<Vec<T>, ButtplugSerializerError>
+pub fn deserialize_to_message<T>(msg_str: &str) -> Result<Vec<T>, ButtplugSerializerError>
 where
-  T: serde::de::DeserializeOwned + ButtplugMessageFinalizer + Clone + Debug,
+  T: serde::de::DeserializeOwned
+    + ButtplugMessageFinalizer
+    + ButtplugMessageValidator
+    + Clone
+    + Debug,
 {
-  // TODO This assumes that we've gotten a full JSON string to deserialize, which may not be the
-  // case.
-  let stream = Deserializer::from_str(msg_str).into_iter::<Value>();
-
+  let stream = Deserializer::from_str(msg_str).into_iter::<TrackedMessageBatch<T>>();
   let mut result = vec![];
 
-  for msg in stream {
-    match msg {
-      Ok(json_msg) => {
-        if let Some(validator) = validator
-          && !validator.is_valid(&json_msg)
-        {
-          // If is_valid fails, re-run validation to get our error message.
-          let e = validator
-            .validate(&json_msg)
-            .expect_err("We can't get here without validity checks failing.");
-          return Err(ButtplugSerializerError::JsonSerializerError(format!(
-            "Error during JSON Schema Validation - Message: {json_msg} - Error: {e:?}"
-          )));
-        }
-        match serde_json::from_value::<Vec<T>>(json_msg) {
-          Ok(mut msg_vec) => {
-            for msg in msg_vec.iter_mut() {
-              msg.finalize();
-            }
-            result.append(&mut msg_vec);
-          }
-          Err(e) => {
-            return Err(ButtplugSerializerError::JsonSerializerError(format!(
-              "Message: {msg_str} - Error: {e:?}"
-            )));
-          }
-        }
+  for batch in stream {
+    let mut msg_vec = match batch {
+      Ok(TrackedMessageBatch(Ok(msg_vec))) => msg_vec,
+      Ok(TrackedMessageBatch(Err(e))) => {
+        return Err(ButtplugSerializerError::JsonSerializerError(format!(
+          "Message: {msg_str} - Error: {e}"
+        )));
       }
       Err(e) => {
         return Err(ButtplugSerializerError::JsonSerializerError(format!(
-          "Message: {msg_str} - Error: {e:?}"
+          "Message: {msg_str} - Error: {e}"
         )));
       }
+    };
+
+    if msg_vec.is_empty() {
+      return Err(ButtplugSerializerError::JsonSerializerError(format!(
+        "Message: {msg_str} - Error: Message array cannot be empty"
+      )));
     }
+
+    for msg in msg_vec.iter_mut() {
+      msg.finalize();
+      msg.is_valid().map_err(|e| {
+        ButtplugSerializerError::JsonSerializerError(format!("Message: {msg_str} - Error: {e}"))
+      })?;
+    }
+
+    result.append(&mut msg_vec);
   }
+
+  if result.is_empty() {
+    return Err(ButtplugSerializerError::JsonSerializerError(format!(
+      "Message: {msg_str} - Error: Message array cannot be empty"
+    )));
+  }
+
   Ok(result)
 }

@@ -30,6 +30,7 @@ use std::ops::RangeInclusive;
 // then we denote this by prefixing the type with Client/Server. Server attributes will usually be
 // hosted in the server/device/configuration module.
 #[derive(Clone, Debug, Default, Getters, MutGetters, Setters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ClientDeviceMessageAttributesV3 {
   // Generic commands
   #[getset(get = "pub", get_mut = "pub(super)")]
@@ -165,6 +166,7 @@ fn unspecified_feature() -> String {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Getters, Setters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ClientGenericDeviceMessageAttributesV3 {
   #[getset(get = "pub")]
   #[serde(rename = "FeatureDescriptor")]
@@ -217,6 +219,7 @@ where
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Getters, Setters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct SensorDeviceMessageAttributesV3 {
   #[getset(get = "pub")]
   #[serde(rename = "FeatureDescriptor")]
@@ -226,6 +229,7 @@ pub struct SensorDeviceMessageAttributesV3 {
   pub(in crate::message) sensor_type: InputType,
   #[getset(get = "pub")]
   #[serde(rename = "SensorRange", serialize_with = "range_sequence_serialize")]
+  #[cfg_attr(feature = "schema-gen", schemars(with = "Vec<[i32; 2]>"))]
   pub(in crate::message) sensor_range: Vec<RangeInclusive<i32>>,
   // TODO This needs to actually be part of the device info relayed to the client in spec v4.
   #[getset(get = "pub")]

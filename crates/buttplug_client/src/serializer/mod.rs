@@ -9,29 +9,20 @@ use buttplug_core::message::{
   ButtplugClientMessageV4,
   ButtplugMessage,
   ButtplugMessageFinalizer,
+  ButtplugMessageValidator,
   ButtplugServerMessageV4,
   serializer::{
     ButtplugMessageSerializer,
     ButtplugSerializedMessage,
     ButtplugSerializerError,
-    json_serializer::{create_message_validator, deserialize_to_message, vec_to_protocol_json},
+    json_serializer::{deserialize_to_message, vec_to_protocol_json},
   },
 };
-use jsonschema::Validator;
 use serde::{Deserialize, Serialize};
 use std::fmt::Debug;
 
-pub struct ButtplugClientJSONSerializerImpl {
-  validator: Validator,
-}
-
-impl Default for ButtplugClientJSONSerializerImpl {
-  fn default() -> Self {
-    Self {
-      validator: create_message_validator(),
-    }
-  }
-}
+#[derive(Default)]
+pub struct ButtplugClientJSONSerializerImpl;
 
 impl ButtplugClientJSONSerializerImpl {
   pub fn deserialize<T>(
@@ -39,10 +30,14 @@ impl ButtplugClientJSONSerializerImpl {
     msg: &ButtplugSerializedMessage,
   ) -> Result<Vec<T>, ButtplugSerializerError>
   where
-    T: serde::de::DeserializeOwned + ButtplugMessageFinalizer + Clone + Debug,
+    T: serde::de::DeserializeOwned
+      + ButtplugMessageFinalizer
+      + ButtplugMessageValidator
+      + Clone
+      + Debug,
   {
     if let ButtplugSerializedMessage::Text(text_msg) = msg {
-      deserialize_to_message::<T>(Some(&self.validator), text_msg)
+      deserialize_to_message::<T>(text_msg)
     } else {
       Err(ButtplugSerializerError::BinaryDeserializationError)
     }
@@ -52,16 +47,16 @@ impl ButtplugClientJSONSerializerImpl {
   where
     T: ButtplugMessage + Serialize + Deserialize<'static> + Debug,
   {
-    ButtplugSerializedMessage::Text(match vec_to_protocol_json(&self.validator, msg) {
+    ButtplugSerializedMessage::Text(match vec_to_protocol_json(msg) {
       Ok(m) => m,
-      Err(e) => match vec_to_protocol_json(&self.validator, &[e]) {
+      Err(e) => match vec_to_protocol_json(&[e]) {
         Ok(e) => {
           error!("Error serializing message: {:?}", e);
           e
         }
         Err(e) => {
           error!(
-            "SERIALIZER AND/OR MESSAGE SCHEMA SEEMS COMPLETELY BROKEN, SENDING BACK NULL. ERROR: {:?}",
+            "SERIALIZER SEEMS COMPLETELY BROKEN, SENDING BACK NULL. ERROR: {:?}",
             e
           );
           String::new()
@@ -118,10 +113,10 @@ mod test {
       "[{\"Ok\":{}}]",
       // Valid json and message type but not an array.
       "{\"Ok\":{\"Id\":0}}",
-      // Valid json and message type but not an array.
+      // Valid json and message type but invalid system Id for Ok.
       "[{\"Ok\":{\"Id\":0}}]",
-      // Valid json and message type but with extra content
-      "[{\"Ok\":{\"NotAField\":\"NotAValue\",\"Id\":1}}]",
+      // Wrong field type.
+      "[{\"Ok\":{\"Id\":\"not_a_number\"}}]",
     ];
     let serializer = ButtplugClientJSONSerializer::default();
     let _ = serializer.serialize(&[RequestServerInfoV4::new(
@@ -137,5 +132,32 @@ mod test {
         panic!("Wrong error!");
       }
     }
+  }
+
+  #[test]
+  fn test_client_unknown_fields_are_ignored() {
+    let serializer = ButtplugClientJSONSerializer::default();
+    let res = serializer.deserialize(&ButtplugSerializedMessage::Text(
+      "[{\"Ok\":{\"NotAField\":\"NotAValue\",\"Id\":1}}]".to_owned(),
+    ));
+    assert!(
+      res.is_ok(),
+      "Unknown fields should be ignored for forward compatibility: {res:?}"
+    );
+  }
+
+  #[test]
+  fn test_client_deserialization_error_includes_path() {
+    let serializer = ButtplugClientJSONSerializer::default();
+    let err = serializer
+      .deserialize(&ButtplugSerializedMessage::Text(
+        r#"[{"Ok":{"Id":"not_a_number"}}]"#.to_owned(),
+      ))
+      .expect_err("Expected deserialization error");
+    let err_str = err.to_string();
+    assert!(
+      err_str.contains("[0].Ok.Id"),
+      "Expected serde_path_to_error path '[0].Ok.Id' in error, got: {err_str}"
+    );
   }
 }

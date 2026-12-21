@@ -1,0 +1,537 @@
+{
+  "$defs": {
+    "ButtplugMessageSpecVersion": {
+      "description": "Enum of possible [Buttplug Message\nSpec](https://buttplug-spec.docs.buttplug.io) versions.",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "type": "integer"
+    },
+    "ButtplugServerMessageV3": {
+      "description": "Represents all server-to-client messages in v3 of the Buttplug Spec",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Ok": {
+              "$ref": "#/$defs/OkV0"
+            }
+          },
+          "required": [
+            "Ok"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Error": {
+              "$ref": "#/$defs/ErrorV0"
+            }
+          },
+          "required": [
+            "Error"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ServerInfo": {
+              "$ref": "#/$defs/ServerInfoV2"
+            }
+          },
+          "required": [
+            "ServerInfo"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "DeviceList": {
+              "$ref": "#/$defs/DeviceListV3"
+            }
+          },
+          "required": [
+            "DeviceList"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "DeviceAdded": {
+              "$ref": "#/$defs/DeviceAddedV3"
+            }
+          },
+          "required": [
+            "DeviceAdded"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "DeviceRemoved": {
+              "$ref": "#/$defs/DeviceRemovedV0"
+            }
+          },
+          "required": [
+            "DeviceRemoved"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ScanningFinished": {
+              "$ref": "#/$defs/ScanningFinishedV0"
+            }
+          },
+          "required": [
+            "ScanningFinished"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "SensorReading": {
+              "$ref": "#/$defs/SensorReadingV3"
+            }
+          },
+          "required": [
+            "SensorReading"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ClientDeviceMessageAttributesV3": {
+      "properties": {
+        "FleshlightLaunchFW12Cmd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NullDeviceMessageAttributesV1"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "writeOnly": true
+        },
+        "LinearCmd": {
+          "items": {
+            "$ref": "#/$defs/ClientGenericDeviceMessageAttributesV3"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "RotateCmd": {
+          "items": {
+            "$ref": "#/$defs/ClientGenericDeviceMessageAttributesV3"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ScalarCmd": {
+          "items": {
+            "$ref": "#/$defs/ClientGenericDeviceMessageAttributesV3"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "SensorReadCmd": {
+          "items": {
+            "$ref": "#/$defs/SensorDeviceMessageAttributesV3"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "SensorSubscribeCmd": {
+          "items": {
+            "$ref": "#/$defs/SensorDeviceMessageAttributesV3"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "VorzeA10CycloneCmd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NullDeviceMessageAttributesV1"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "writeOnly": true
+        }
+      },
+      "type": "object"
+    },
+    "ClientGenericDeviceMessageAttributesV3": {
+      "properties": {
+        "ActuatorType": {
+          "$ref": "#/$defs/OutputType"
+        },
+        "FeatureDescriptor": {
+          "default": "N/A",
+          "type": "string"
+        },
+        "StepCount": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ActuatorType",
+        "StepCount"
+      ],
+      "type": "object"
+    },
+    "DeviceAddedV3": {
+      "description": "Notification that a device has been found and connected to the server.",
+      "properties": {
+        "DeviceDisplayName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "DeviceMessageTimingGap": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "DeviceMessages": {
+          "$ref": "#/$defs/ClientDeviceMessageAttributesV3"
+        },
+        "DeviceName": {
+          "type": "string"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 0,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "DeviceName",
+        "DeviceMessageTimingGap",
+        "DeviceMessages"
+      ],
+      "type": "object"
+    },
+    "DeviceListV3": {
+      "description": "List of all devices currently connected to the server.",
+      "properties": {
+        "Devices": {
+          "items": {
+            "$ref": "#/$defs/DeviceMessageInfoV3"
+          },
+          "type": "array"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "Devices"
+      ],
+      "type": "object"
+    },
+    "DeviceMessageInfoV3": {
+      "description": "Substructure of device messages, used for attribute information (name, messages supported, etc...)",
+      "properties": {
+        "DeviceDisplayName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "DeviceMessageTimingGap": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "DeviceMessages": {
+          "$ref": "#/$defs/ClientDeviceMessageAttributesV3"
+        },
+        "DeviceName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "DeviceIndex",
+        "DeviceName",
+        "DeviceMessageTimingGap",
+        "DeviceMessages"
+      ],
+      "type": "object"
+    },
+    "DeviceRemovedV0": {
+      "properties": {
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 0,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex"
+      ],
+      "type": "object"
+    },
+    "ErrorCode": {
+      "description": "Error codes pertaining to error classes that can be represented in the\nButtplug `Error` message.",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "type": "integer"
+    },
+    "ErrorV0": {
+      "description": "Represents the Buttplug Protocol Error message, as documented in the [Buttplug\nProtocol Spec](https://buttplug-spec.docs.buttplug.io/status.html#error).",
+      "properties": {
+        "ErrorCode": {
+          "$ref": "#/$defs/ErrorCode",
+          "description": "Specifies the class of the error."
+        },
+        "ErrorMessage": {
+          "description": "Description of the error.",
+          "type": "string"
+        },
+        "Id": {
+          "description": "Message Id, used for matching message pairs in remote connection instances.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id",
+        "ErrorCode",
+        "ErrorMessage"
+      ],
+      "type": "object"
+    },
+    "InputType": {
+      "description": "Auto-generated discriminant enum variants",
+      "enum": [
+        "Battery",
+        "Rssi",
+        "Button",
+        "Pressure",
+        "Depth",
+        "Position"
+      ],
+      "type": "string"
+    },
+    "NullDeviceMessageAttributesV1": {
+      "type": "object"
+    },
+    "OkV0": {
+      "description": "Ok message, signifying successful response to a command. [Spec link](https://buttplug-spec.docs.buttplug.io/status.html#ok).",
+      "properties": {
+        "Id": {
+          "description": "Message Id, used for matching message pairs in remote connection instances.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "OutputType": {
+      "description": "Auto-generated discriminant enum variants",
+      "enum": [
+        "Vibrate",
+        "Rotate",
+        "Oscillate",
+        "Constrict",
+        "Temperature",
+        "Led",
+        "Position",
+        "HwPositionWithDuration",
+        "Spray"
+      ],
+      "type": "string"
+    },
+    "ScanningFinishedV0": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 0,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "Id"
+      ],
+      "type": "object"
+    },
+    "SensorDeviceMessageAttributesV3": {
+      "properties": {
+        "FeatureDescriptor": {
+          "type": "string"
+        },
+        "SensorRange": {
+          "items": {
+            "items": {
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": -2147483648,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "SensorType": {
+          "$ref": "#/$defs/InputType"
+        }
+      },
+      "required": [
+        "FeatureDescriptor",
+        "SensorType",
+        "SensorRange"
+      ],
+      "type": "object"
+    },
+    "SensorReadingV3": {
+      "properties": {
+        "Data": {
+          "items": {
+            "format": "int32",
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "DeviceIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "SensorIndex": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "SensorType": {
+          "$ref": "#/$defs/InputType"
+        }
+      },
+      "required": [
+        "Id",
+        "DeviceIndex",
+        "SensorIndex",
+        "SensorType",
+        "Data"
+      ],
+      "type": "object"
+    },
+    "ServerInfoV2": {
+      "properties": {
+        "Id": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "MaxPingTime": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "MessageVersion": {
+          "$ref": "#/$defs/ButtplugMessageSpecVersion"
+        },
+        "ServerName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "Id",
+        "MessageVersion",
+        "MaxPingTime",
+        "ServerName"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/ButtplugServerMessageV3"
+  },
+  "minItems": 1,
+  "title": "Buttplug Protocol v3 Server Messages",
+  "type": "array"
+}

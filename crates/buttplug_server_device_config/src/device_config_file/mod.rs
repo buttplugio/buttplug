@@ -10,7 +10,12 @@ mod device;
 mod feature;
 pub(crate) use feature::ConfigUserDeviceFeature;
 mod protocol;
+#[cfg(feature = "schema-gen")]
+mod schema;
 mod user;
+
+#[cfg(feature = "schema-gen")]
+pub use schema::{base_device_config_schema, user_device_config_schema};
 
 pub use user::{
   SimulatedDeviceArchetype,
@@ -31,10 +36,7 @@ use super::{
   DeviceConfigurationManagerBuilder,
   ServerDeviceDefinition,
 };
-use buttplug_core::{
-  errors::{ButtplugDeviceError, ButtplugError},
-  util::json::JSONValidator,
-};
+use buttplug_core::errors::{ButtplugDeviceError, ButtplugError};
 use dashmap::DashMap;
 use getset::CopyGetters;
 use serde::{Deserialize, Serialize};
@@ -42,10 +44,9 @@ use std::{fmt::Display, sync::Arc};
 
 pub static DEVICE_CONFIGURATION_JSON: &str =
   include_str!("../../build-config/buttplug-device-config-v5.json");
-static DEVICE_CONFIGURATION_JSON_SCHEMA: &str =
-  include_str!("../../device-config/buttplug-device-config-schema-v5.json");
 
 #[derive(Deserialize, Serialize, Debug, CopyGetters, Clone, Copy)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub", get_mut = "pub")]
 struct ConfigVersion {
   pub major: u32,
@@ -75,28 +76,21 @@ fn load_protocol_config_from_json<'a, T>(
 where
   T: ConfigVersionGetter + Deserialize<'a>,
 {
-  let config_validator = JSONValidator::new(DEVICE_CONFIGURATION_JSON_SCHEMA);
-  match config_validator.validate(config_str) {
-    Ok(_) => match serde_json::from_str::<T>(config_str) {
-      Ok(protocol_config) => {
-        let internal_config_version = get_internal_config_version();
-        if !skip_version_check && protocol_config.version().major != internal_config_version.major {
-          Err(ButtplugDeviceError::DeviceConfigurationError(format!(
-            "Device configuration file major version {} is different than internal major version {}. Cannot load external files that do not have matching major version numbers.",
-            protocol_config.version(),
-            internal_config_version
-          )))
-        } else {
-          Ok(protocol_config)
-        }
-      }
-      Err(err) => Err(ButtplugDeviceError::DeviceConfigurationError(format!(
-        "{err}"
-      ))),
-    },
-    Err(err) => Err(ButtplugDeviceError::DeviceConfigurationError(format!(
-      "{err}"
-    ))),
+  let mut de = serde_json::Deserializer::from_str(config_str);
+  let protocol_config: T = serde_path_to_error::deserialize(&mut de)
+    .map_err(|err| ButtplugDeviceError::DeviceConfigurationError(format!("{err}")))?;
+  de.end()
+    .map_err(|err| ButtplugDeviceError::DeviceConfigurationError(format!("{err}")))?;
+
+  let internal_config_version = get_internal_config_version();
+  if !skip_version_check && protocol_config.version().major != internal_config_version.major {
+    Err(ButtplugDeviceError::DeviceConfigurationError(format!(
+      "Device configuration file major version {} is different than internal major version {}. Cannot load external files that do not have matching major version numbers.",
+      protocol_config.version(),
+      internal_config_version
+    )))
+  } else {
+    Ok(protocol_config)
   }
 }
 
@@ -322,5 +316,57 @@ mod test {
     });
 
     load_protocol_config_from_json::<BaseConfigFile>(&config.to_string(), true).unwrap();
+  }
+
+  #[test]
+  fn test_invalid_base_config_reports_path_and_location() {
+    let invalid_json = r#"{
+  "version": {
+    "major": "not_a_number",
+    "minor": 0
+  },
+  "protocols": {}
+}"#;
+    let err = load_protocol_config_from_json::<BaseConfigFile>(invalid_json, true)
+      .expect_err("Expected invalid base config error");
+    let err_str = err.to_string();
+    assert!(
+      err_str.contains("version.major"),
+      "Expected path 'version.major' in error, got: {err_str}"
+    );
+    assert!(
+      err_str.contains("line 3"),
+      "Expected line number in error, got: {err_str}"
+    );
+  }
+
+  #[test]
+  fn test_invalid_user_config_reports_path_and_location() {
+    use super::user::UserConfigFile;
+
+    let invalid_json = r#"{
+  "version": {
+    "major": 5,
+    "minor": 0
+  },
+  "user_configs": {
+    "simulated_devices": [
+      {
+        "identifier": 12345
+      }
+    ]
+  }
+}"#;
+    let err = load_protocol_config_from_json::<UserConfigFile>(invalid_json, true)
+      .expect_err("Expected invalid user config error");
+    let err_str = err.to_string();
+    assert!(
+      err_str.contains("user_configs.simulated_devices[0].identifier"),
+      "Expected path 'user_configs.simulated_devices[0].identifier' in error, got: {err_str}"
+    );
+    assert!(
+      err_str.contains("line 9"),
+      "Expected line number in error, got: {err_str}"
+    );
   }
 }

@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 /// Represents all client-to-server messages in v0 of the Buttplug Spec
 #[derive(Debug, Clone, PartialEq, derive_more::From, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugClientMessageV0 {
   Ping(PingV0),
   // Handshake messages
@@ -53,6 +54,7 @@ impl buttplug_core::message::ButtplugMessageFinalizer for ButtplugClientMessageV
 
 /// Represents all server-to-client messages in v0 of the Buttplug Spec
 #[derive(Debug, Clone, PartialEq, derive_more::From, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugServerMessageV0 {
   // Status messages
   Ok(OkV0),
@@ -79,6 +81,7 @@ impl buttplug_core::message::ButtplugMessageFinalizer for ButtplugServerMessageV
 }
 
 #[derive(Copy, Debug, Clone, PartialEq, Eq, Hash, Display, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ButtplugDeviceMessageNameV0 {
   StopDeviceCmd,
   // Deprecated generic commands

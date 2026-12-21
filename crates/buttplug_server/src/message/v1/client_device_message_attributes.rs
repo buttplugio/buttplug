@@ -12,9 +12,11 @@ use crate::message::{v2::ClientDeviceMessageAttributesV2, v3::ClientDeviceMessag
 use buttplug_core::message::DeviceFeature;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct NullDeviceMessageAttributesV1 {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Getters, Setters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ClientDeviceMessageAttributesV1 {
   // Generic commands
   #[getset(get = "pub")]
@@ -51,6 +53,7 @@ pub struct ClientDeviceMessageAttributesV1 {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, CopyGetters, Setters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct GenericDeviceMessageAttributesV1 {
   #[getset(get_copy = "pub")]
   #[serde(rename = "FeatureCount")]

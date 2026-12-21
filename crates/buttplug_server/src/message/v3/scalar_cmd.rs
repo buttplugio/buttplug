@@ -14,11 +14,13 @@ use serde::{Deserialize, Serialize};
 
 /// Generic command for setting a level (single magnitude value) of a device feature.
 #[derive(Debug, PartialEq, Clone, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get_copy = "pub")]
 pub struct ScalarSubcommandV3 {
   #[serde(rename = "Index")]
   index: u32,
   #[serde(rename = "Scalar")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 0.0, max = 1.0)))]
   scalar: f64,
   #[serde(rename = "ActuatorType")]
   actuator_type: OutputType,
@@ -35,13 +37,16 @@ impl ScalarSubcommandV3 {
 }
 
 #[derive(Debug, Default, PartialEq, Clone, Getters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ScalarCmdV3 {
   #[serde(rename = "Id")]
+  #[cfg_attr(feature = "schema-gen", schemars(range(min = 1)))]
   id: u32,
   #[serde(rename = "DeviceIndex")]
   device_index: u32,
   #[serde(rename = "Scalars")]
   #[getset(get = "pub")]
+  #[cfg_attr(feature = "schema-gen", schemars(length(min = 1)))]
   scalars: Vec<ScalarSubcommandV3>,
 }
 
@@ -76,6 +81,11 @@ impl ButtplugDeviceMessage for ScalarCmdV3 {
 impl ButtplugMessageValidator for ScalarCmdV3 {
   fn is_valid(&self) -> Result<(), ButtplugMessageError> {
     self.is_not_system_id(self.id)?;
+    if self.scalars.is_empty() {
+      return Err(ButtplugMessageError::InvalidMessageContents(
+        "ScalarCmd must contain at least one scalar subcommand.".to_owned(),
+      ));
+    }
     for level in &self.scalars {
       self.is_in_command_range(
         level.scalar,

@@ -31,7 +31,6 @@ displaydoc = "0.2.7"
 dashmap = { version = "6.2.1", features = ["serde"] }
 log = "0.4.34"
 getset = "0.1.7"
-jsonschema = { version = "0.56.0", default-features = false }
 uuid = { version = "1.26.1", features = ["serde", "v4"] }
 tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots", "url"]}
 rustls = { version = "0.23.45", default-features = false, features = ["ring"]}

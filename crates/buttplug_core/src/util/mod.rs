@@ -9,7 +9,6 @@
 //! the library.
 
 pub mod async_manager;
-pub mod json;
 pub mod range;
 pub mod serializers;
 pub mod small_vec_enum_map;

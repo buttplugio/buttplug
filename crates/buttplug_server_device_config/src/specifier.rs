@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, Debug, Clone, Getters, MutGetters, Setters, Eq)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub", get_mut = "pub(crate)")]
 pub struct BluetoothLEManufacturerData {
   company: u16,
@@ -82,9 +83,11 @@ impl PartialEq for BluetoothLEManufacturerData {
 /// Used by protocols for identifying bluetooth devices via their advertisements, as well as
 /// defining the services and characteristics they are expected to have.
 #[derive(Serialize, Deserialize, Debug, Clone, Getters, MutGetters, Setters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub", get_mut = "pub(crate)")]
 pub struct BluetoothLESpecifier {
   /// Set of expected advertised names for this device.
+  #[cfg_attr(feature = "schema-gen", schemars(with = "Vec<String>"))]
   names: HashSet<String>,
   /// Array of possible manufacturer data values.
   #[serde(default)]
@@ -206,6 +209,7 @@ impl BluetoothLESpecifier {
 /// Network based services, has no attributes because the Lovense Connect Service device communication manager
 /// handles all device discovery and identification itself.
 #[derive(Serialize, Deserialize, Debug, Clone)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct LovenseConnectServiceSpecifier {
   // Needed for proper deserialization, but clippy will complain.
   #[allow(dead_code)]
@@ -230,6 +234,7 @@ impl PartialEq for LovenseConnectServiceSpecifier {
 /// SDL gamepad device communication manager handles all device discovery and
 /// identification itself, using SDL3 instance IDs as addresses.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct SdlGamepadSpecifier {
   // Needed for deserialization but unused.
   #[allow(dead_code)]
@@ -251,6 +256,7 @@ impl PartialEq for SdlGamepadSpecifier {
 #[derive(
   Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Copy, Getters, Setters, MutGetters,
 )]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct VIDPIDPair {
   vendor_id: u16,
   product_id: u16,
@@ -260,6 +266,7 @@ pub struct VIDPIDPair {
 ///
 /// Handles devices managed by the operating system's HID manager.
 #[derive(Serialize, Deserialize, Debug, Eq, Clone, Getters, Setters, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub", get_mut = "pub(crate)")]
 pub struct VIDPIDSpecifier {
   pairs: Vec<VIDPIDPair>,
@@ -293,6 +300,7 @@ impl PartialEq for VIDPIDSpecifier {
 ///
 /// Handles serial port device identification (via port names) and configuration.
 #[derive(Serialize, Deserialize, Debug, Clone, Default, Getters, Setters, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub", get_mut = "pub(crate)")]
 pub struct SerialSpecifier {
   baud_rate: u32,
@@ -337,6 +345,7 @@ impl PartialEq for SerialSpecifier {
 /// The websocket device manager is a network based manager, so we have no info other than possibly
 /// a device name that is provided as part of the connection handshake.
 #[derive(Serialize, Deserialize, Debug, Clone, Default, Getters, Setters, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub")]
 pub struct WebsocketSpecifier {
   name: String,
@@ -364,6 +373,7 @@ impl WebsocketSpecifier {
 /// Allows generalization of specifiers to handle checking for equality. Used for testing newly discovered
 /// devices against the list of known devices for a protocol.
 #[derive(Serialize, Deserialize, Debug, Clone)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub enum ProtocolCommunicationSpecifier {
   #[serde(rename = "btle")]
   BluetoothLE(BluetoothLESpecifier),
@@ -409,6 +419,7 @@ impl Eq for ProtocolCommunicationSpecifier {
 ///
 /// Used for simulated devices that match archetype names without requiring real hardware.
 #[derive(Serialize, Deserialize, Debug, Clone, Default, Getters, Setters, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[getset(get = "pub", set = "pub")]
 pub struct SimulatedSpecifier {
   names: HashSet<String>,

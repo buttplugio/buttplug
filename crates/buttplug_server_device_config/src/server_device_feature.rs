@@ -36,6 +36,7 @@ use uuid::Uuid;
 /// ranges with negatives (i.e. rotate with direction) are considered to be symettric around 0, we
 /// let the system handle that conversion.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(transparent)]
 pub struct RangeWithLimit {
   pub base: RangeInclusive<i32>,
@@ -110,6 +111,7 @@ impl RangeWithLimit {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ServerDeviceFeatureOutputValueProperties {
   pub value: RangeWithLimit,
   #[serde(default)]
@@ -156,6 +158,7 @@ impl From<&ServerDeviceFeatureOutputValueProperties> for DeviceFeatureOutputValu
 }
 
 #[derive(Debug, Clone, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ServerDeviceFeatureOutputPositionProperties {
   pub value: RangeWithLimit,
   #[serde(default)]
@@ -208,6 +211,7 @@ impl From<&ServerDeviceFeatureOutputPositionProperties> for DeviceFeatureOutputV
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ServerDeviceFeatureOutputHwPositionWithDurationProperties {
   pub value: RangeWithLimit,
   pub duration: RangeWithLimit,
@@ -270,10 +274,15 @@ impl From<&ServerDeviceFeatureOutputHwPositionWithDurationProperties>
 // ServerOutputType is auto-generated as the discriminant enum of ServerDeviceFeatureOutput.
 // Adding or renaming a ServerDeviceFeatureOutput variant automatically updates ServerOutputType.
 #[derive(Clone, Debug, Serialize, Deserialize, EnumDiscriminants)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 #[strum_discriminants(name(ServerOutputType))]
 #[strum_discriminants(vis(pub(crate)))]
 #[strum_discriminants(derive(Display, Hash, EnumIter, EnumString, Serialize, Deserialize))]
+#[cfg_attr(
+  feature = "schema-gen",
+  strum_discriminants(derive(schemars::JsonSchema))
+)]
 #[strum_discriminants(serde(rename_all = "snake_case"))]
 pub enum ServerDeviceFeatureOutput {
   Vibrate(ServerDeviceFeatureOutputValueProperties),
@@ -397,9 +406,11 @@ impl_output_type_conversions![
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ServerDeviceFeatureInputProperties {
   pub value: Vec<RangeInclusive<i32>>,
   #[serde(with = "buttplug_core::util::serializers::bitflags_seq")]
+  #[cfg_attr(feature = "schema-gen", schemars(with = "Vec<InputCommandType>"))]
   pub command: BitFlags<InputCommandType>,
 }
 
@@ -420,10 +431,15 @@ impl From<&ServerDeviceFeatureInputProperties> for DeviceFeatureInputProperties 
 
 // ServerInputType is auto-generated as the discriminant enum of ServerDeviceFeatureInput.
 #[derive(Clone, Debug, Serialize, Deserialize, EnumDiscriminants)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 #[strum_discriminants(name(ServerInputType))]
 #[strum_discriminants(vis(pub(crate)))]
 #[strum_discriminants(derive(Display, Hash, EnumIter, EnumString, Serialize, Deserialize))]
+#[cfg_attr(
+  feature = "schema-gen",
+  strum_discriminants(derive(schemars::JsonSchema))
+)]
 #[strum_discriminants(serde(rename_all = "snake_case"))]
 pub enum ServerDeviceFeatureInput {
   Battery(ServerDeviceFeatureInputProperties),
@@ -496,6 +512,7 @@ macro_rules! impl_input_type_conversions {
 impl_input_type_conversions![Battery, Rssi, Button, Pressure, Depth, Position,];
 
 #[derive(Clone, Debug, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ServerDeviceFeature {
   #[getset(get_copy = "pub")]

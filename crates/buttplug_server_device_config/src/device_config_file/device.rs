@@ -14,6 +14,7 @@ use crate::{ButtplugDeviceConfigError, ServerDeviceDefinition, ServerDeviceDefin
 use super::feature::{ConfigBaseDeviceFeature, ConfigUserDeviceFeature};
 
 #[derive(Debug, Clone, Getters, CopyGetters, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ConfigBaseDeviceDefinition {
   #[getset(get = "pub")]
   identifier: Option<Vec<String>>,
@@ -71,6 +72,7 @@ impl From<ConfigBaseDeviceDefinition> for ServerDeviceDefinition {
 }
 
 #[derive(Serialize, Deserialize, Debug, Getters, CopyGetters, Default, Clone, MutGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ConfigUserDeviceCustomization {
   #[serde(default, skip_serializing_if = "Option::is_none")]
   #[getset(get = "pub")]
@@ -101,6 +103,7 @@ impl From<&ServerDeviceDefinition> for ConfigUserDeviceCustomization {
 }
 
 #[derive(Debug, Clone, Getters, MutGetters, Serialize, Deserialize, CopyGetters)]
+#[cfg_attr(feature = "schema-gen", derive(schemars::JsonSchema))]
 pub struct ConfigUserDeviceDefinition {
   #[getset(get_copy = "pub")]
   id: Uuid,

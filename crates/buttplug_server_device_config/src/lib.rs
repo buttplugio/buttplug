@@ -149,6 +149,8 @@ pub use device_config_file::{
   load_protocol_configs,
   save_user_config,
 };
+#[cfg(feature = "schema-gen")]
+pub use device_config_file::{base_device_config_schema, user_device_config_schema};
 mod device_config_manager;
 pub use device_config_manager::*;
 mod specifier;

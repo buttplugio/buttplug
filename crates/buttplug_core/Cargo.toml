@@ -22,26 +22,22 @@ doc = true
 default=["tokio-runtime"]
 tokio-runtime=["tokio/rt", "tokio/time"]
 wasm=["wasm-bindgen-futures", "wasmtimer"]
+schema-gen=["dep:schemars"]
 
 [dev-dependencies]
 tracing-subscriber = "0.3.23"
-
-[build-dependencies]
-serde = "1.0.229"
-serde_json = "1.0.151"
-jsonschema = { version = "0.56.0", default-features = false }
 
 [dependencies]
 futures = "0.3.34"
 futures-util = "0.3.34"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+serde_path_to_error = "0.1.20"
 serde_repr = "0.1.21"
 thiserror = "2.0.20"
 displaydoc = "0.2.7"
 log = "0.4.34"
 getset = "0.1.7"
-jsonschema = { version = "0.56.0", default-features = false }
 cfg-if = "1.0.5"
 tokio = { version = "1.53.1", features = ["sync", "macros"] }
 async-stream = "0.3.6"
@@ -56,3 +52,4 @@ smallvec = { version = "1.16.1", features = ["serde", "const_generics"] }
 enumflags2 = "0.7.12"
 tokio-util = "0.7.19"
 dashmap = "6.2.1"
+schemars = { version = "1.2.3", optional = true }

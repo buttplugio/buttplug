@@ -7,14 +7,12 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use buttplug_core::util::json::JSONValidator;
 use serde::{Deserialize, Serialize};
 use serde_json::{self, Value};
 
 const VERSION_FILE: &str = "./device-config/version.yaml";
 const OUTPUT_FILE: &str = "./build-config/buttplug-device-config-v5.json";
 const PROTOCOL_DIR: &str = "./device-config/protocols/";
-const SCHEMA_FILE: &str = "./device-config/buttplug-device-config-schema-v5.json";
 
 /// Protocols whose configurations are alternate layouts of the same device. Their feature ids
 /// identify logical channels and are shared across layouts so user feature settings survive a
@@ -153,8 +151,6 @@ fn main() {
   let json = serde_json::to_string_pretty(&output).unwrap();
 
   // Validate
-  let validator = JSONValidator::new(&std::fs::read_to_string(SCHEMA_FILE).unwrap());
-  validator.validate(&json).unwrap();
   check_unique_ids(&output.protocols);
 
   // See if it's actually different than our last output file
