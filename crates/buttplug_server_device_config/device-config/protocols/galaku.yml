@@ -1438,6 +1438,36 @@ configurations:
       index: 2
   id: d5a1963d-ec8c-4e89-af2f-df1572315b90
 - identifier:
+    - BGBE
+  name: Secret Lover Bill
+  features:
+    - id: 9d2bbaf3-4eb7-4e8f-9316-5d64af94ff50
+      output:
+        vibrate:
+          value:
+            - 0
+            - 100
+      index: 0
+    - description: Wiggle
+      id: b52b9f73-c318-43f7-a0a8-376bc8fc2397
+      output:
+        oscillate:
+          value:
+            - 0
+            - 100
+      index: 1
+    - description: Battery Level
+      id: 032dbdfe-a853-47be-831f-981f87bf3296
+      input:
+        battery:
+          value:
+            - - 0
+              - 100
+          command:
+            - Read
+      index: 2
+  id: 4f8a15e4-8529-4fd4-ab63-bc0bb04a5482
+- identifier:
     - YXSJ
   name: Adorime Cock Ring
   features:
@@ -1726,6 +1756,7 @@ communication:
     - SN80 # Adorime G-spot Rabbit Dildo Vibrator
     - BGCD # Adorime Backy
     - AK71 # Adorime Anal Vibrator 2
+    - BGBE # Secret Lover Bill
     # Type 2
     - TFG1
     - GK27

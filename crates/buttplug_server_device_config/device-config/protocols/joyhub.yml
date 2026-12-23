@@ -2886,6 +2886,34 @@ configurations:
             - 7
       index: 5
   id: 16ca48e2-62d1-40be-a251-44a1b0118642
+- identifier:
+    - J-Pyrra
+  name: JoyHub Pyrra
+  features:
+    - id: 99949d0b-40e1-4ea5-9081-e68deae0c95e
+      description: Internal vibrator
+      output:
+        vibrate:
+          value:
+            - 0
+            - 255
+      index: 0
+    - id: 037ca7be-a6ca-41fb-8e50-2c82849f393d
+      description: Perineum  vibrator
+      output:
+        constrict:
+          value:
+            - 0
+            - 255
+      index: 1
+    - id: 5140e63b-5c2e-4aea-aec8-c4cec4df837b
+      output:
+        rotate:
+          value:
+            - 0
+            - 255
+      index: 2
+  id: 0f43d354-cff0-40f6-a73c-de1682c873f8
 communication:
 - btle:
     names:
@@ -3055,6 +3083,7 @@ communication:
     - J-Ping
     - J-Paean
     - J-Mega
+    - J-Pyrra
     services:
       0000ffa0-0000-1000-8000-00805f9b34fb:
         tx: 0000ffa1-0000-1000-8000-00805f9b34fb
