@@ -6,11 +6,23 @@
 // for full license information.
 
 use crate::device::{
-  hardware::{HardwareCommand, HardwareWriteCmd},
-  protocol::{ProtocolHandler, generic_protocol_setup},
+  hardware::{Hardware, HardwareCommand, HardwareWriteCmd},
+  protocol::{
+    ProtocolHandler,
+    ProtocolIdentifier,
+    ProtocolInitializer,
+    generic_protocol_initializer_setup,
+  },
 };
+use async_trait::async_trait;
 use buttplug_core::errors::ButtplugDeviceError;
-use buttplug_server_device_config::Endpoint;
+use buttplug_server_device_config::{
+  Endpoint,
+  ProtocolCommunicationSpecifier,
+  ServerDeviceDefinition,
+  UserDeviceIdentifier,
+};
+use std::sync::Arc;
 use uuid::{Uuid, uuid};
 
 const KIIROO_POWERBLOW_PROTOCOL_UUID: Uuid = uuid!("93458b1f-4ed5-4744-9c88-e30ab46c601f");
@@ -20,7 +32,32 @@ const KIIROO_POWERBLOW_PROTOCOL_UUID: Uuid = uuid!("93458b1f-4ed5-4744-9c88-e30a
 // the last, so the release write needs its own identity to survive batching.
 const KIIROO_POWERBLOW_RELEASE_UUID: Uuid = uuid!("0f4e0a4c-0fc6-4b3a-96a5-a83e35a44783");
 
-generic_protocol_setup!(KiirooPowerBlow, "kiiroo-powerblow");
+generic_protocol_initializer_setup!(KiirooPowerBlow, "kiiroo-powerblow");
+
+#[derive(Default)]
+pub struct KiirooPowerBlowInitializer {}
+
+#[async_trait]
+impl ProtocolInitializer for KiirooPowerBlowInitializer {
+  async fn initialize(
+    &mut self,
+    hardware: Arc<Hardware>,
+    _: &ServerDeviceDefinition,
+  ) -> Result<Arc<dyn ProtocolHandler>, ButtplugDeviceError> {
+    // The LED stays blue until this init is written. It turns on the LED
+    // channel enables, which live in RAM only, so it has to go out on every
+    // connect or no color command will do anything.
+    hardware
+      .write_value(&HardwareWriteCmd::new(
+        &[KIIROO_POWERBLOW_PROTOCOL_UUID],
+        Endpoint::TxVendorControl,
+        vec![0x00u8, 0x32u8, 0x00u8, 0x00u8, 0x00u8],
+        true,
+      ))
+      .await?;
+    Ok(Arc::new(KiirooPowerBlow::default()))
+  }
+}
 
 #[derive(Default)]
 pub struct KiirooPowerBlow {}
@@ -46,6 +83,12 @@ impl ProtocolHandler for KiirooPowerBlow {
   // characteristics, that both list write with response only, and that
   // suction stays after the pump stops. It also stays after a lost connection,
   // where its up, down and power buttons do not release it.
+  //
+  // Reads of the official firmware (30.0, an ESP32-C3 running NimBLE) line up
+  // with the above: byte 0 of both commands is a PWM duty (pump for suction,
+  // solenoid for release) and byte 1 only arms the run timer. A write while
+  // the pump is already running changes the duty and restarts the timer, it
+  // does not stop the motor, so overlapping writes ramp cleanly.
   //
   // Not yet verified on hardware:
   // - the official app re-writes suction on a 2 s cycle while controlling;
