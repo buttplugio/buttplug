@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 86
+    "minor": 87
   },
   "protocols": {
     "activejoy": {
@@ -11550,6 +11550,67 @@
         ],
         "id": "1835b668-d778-4552-b75a-95053e06cd5c",
         "name": "KGoal Boost"
+      }
+    },
+    "kiiroo-powerblow": {
+      "communication": [
+        {
+          "btle": {
+            "names": [
+              "PowerBlow R1",
+              "Xontrol C2"
+            ],
+            "services": {
+              "00001400-0000-1000-8000-00805f9b34fb": {
+                "tx": "00001401-0000-1000-8000-00805f9b34fb",
+                "txmode": "00001402-0000-1000-8000-00805f9b34fb"
+              },
+              "00001900-0000-1000-8000-00805f9b34fb": {
+                "txvendorcontrol": "00001902-0000-1000-8000-00805f9b34fb"
+              },
+              "0000180f-0000-1000-8000-00805f9b34fb": {
+                "rxblebattery": "00002a19-0000-1000-8000-00805f9b34fb"
+              }
+            }
+          }
+        }
+      ],
+      "defaults": {
+        "features": [
+          {
+            "description": "Suction",
+            "id": "994ebcd3-fb8d-43cd-b4b9-56656298b950",
+            "index": 0,
+            "output": {
+              "constrict": {
+                "value": [
+                  0,
+                  255
+                ]
+              }
+            }
+          },
+          {
+            "description": "Battery Level",
+            "id": "34b9c8a4-4567-4411-b638-b4d63e264b1e",
+            "index": 1,
+            "input": {
+              "battery": {
+                "command": [
+                  "Read"
+                ],
+                "value": [
+                  [
+                    0,
+                    100
+                  ]
+                ]
+              }
+            }
+          }
+        ],
+        "id": "d3c620bc-229f-4acb-95c5-d102a7b11e85",
+        "name": "Kiiroo PowerBlow"
       }
     },
     "kiiroo-powershot": {

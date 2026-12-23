@@ -41,3 +41,16 @@ device_commands:
             endpoint: tx
             data: [0x01, 0x00, 0x00, 0x00, 0x00, 0x00]
             write_with_response: true
+  # Battery: standard 0x2A19 read through the default handler; canned 87% response.
+  - !Events
+      device_index: 0
+      events:
+        - !Reads
+          - endpoint: rxblebattery
+            data: [87]
+  - !Messages
+      device_index: 0
+      messages:
+        - !Battery
+          expected_power: 0.87
+          run_async: false
