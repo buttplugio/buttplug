@@ -42,9 +42,15 @@ impl ProtocolHandler for KiirooPowerBlow {
   // for the longest single command (0xff). Suction is documented to hold after
   // that, so no re-pump timer is sent.
   //
+  // Checked on a PowerBlow R1 (firmware 30.0): the services and
+  // characteristics, that both list write with response only, and that
+  // suction stays after the pump stops. It also stays after a lost connection,
+  // where its up, down and power buttons do not release it.
+  //
   // Not yet verified on hardware:
   // - the official app re-writes suction on a 2 s cycle while controlling;
-  //   whether a single write is enough to keep suction held is untested.
+  //   how long suction holds at a useful level after a single write is
+  //   untested.
   // - the release write's time byte (0xff) may keep the valve open for up to
   //   12.75 s, so suction requested soon after a release may not build.
   // - the app caps intensity at 80% of the device maximum by default; this
