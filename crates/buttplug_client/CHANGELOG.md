@@ -1,3 +1,13 @@
+# 12.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update `buttplug_core` dependency to 12.0.0 (signed `InputTypeReading::Pressure`).
+
+## Other
+
+- Update external dependencies (`jsonschema` 0.68.0, `tokio` 1.55.1, `thiserror` 2.0.27, etc.).
+
 # 11.0.1 (2026-09-18)
 
 ## Other

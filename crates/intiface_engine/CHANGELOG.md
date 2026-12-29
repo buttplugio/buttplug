@@ -1,3 +1,20 @@
+# 6.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update internal Buttplug dependencies to `buttplug_core` 12.0.0, `buttplug_client` 12.0.0, and the 13.0.0 server, hardware manager, and websocket transport release line.
+- Add `ButtplugRemoteServerEvent::ClientConnecting` and `EngineMessage::ClientConnecting` variants (#173, `5410a2ce`).
+
+## Features
+
+- Emit `ClientConnecting` when a transport connection is accepted before handshake completion and add configurable `handshake_timeout_ms` to `EngineOptions`, `EngineOptionsExternal`, `ButtplugRemoteServer`, and CLI args (#173, `5410a2ce`).
+- Only scan serial ports when concrete ports are configured (#484, `28f76fd1`).
+- Pull in device config v5.95, new device protocols, WebSocket close frame and ping timeout fixes (#550), `btleplug` 0.13.7 with already-connected GATT service discovery (#1014), and serial I/O disconnect handling (#816).
+
+## Other
+
+- Update external dependencies (`vergen-gitcl` 10.2.1, `tokio` 1.55.1, `sdl3` 0.24.0, etc.).
+
 # 5.0.5 (2026-10-03)
 
 ## Bugfixes

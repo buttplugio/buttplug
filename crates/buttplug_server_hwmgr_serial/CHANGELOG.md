@@ -1,3 +1,21 @@
+# 13.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update internal dependencies to `buttplug_core` 12.0.0, `buttplug_server` 13.0.0, and `buttplug_server_device_config` 13.0.0.
+
+## Features
+
+- Only scan serial ports when concrete ports are configured (#484, `28f76fd1`).
+
+## Bugfixes
+
+- Break read loop on unrecoverable I/O errors and cancel cleanly on disconnect (#816, `853cb39e`).
+
+## Other
+
+- Update external dependencies (`tokio` 1.55.1, `uuid` 1.30.0, `thiserror` 2.0.27, etc.).
+
 # 12.0.0 (2026-09-18)
 
 ## Breaking Changes

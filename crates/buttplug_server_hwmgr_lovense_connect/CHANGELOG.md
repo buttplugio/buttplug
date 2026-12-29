@@ -1,3 +1,13 @@
+# 13.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update internal dependencies to `buttplug_core` 12.0.0, `buttplug_server` 13.0.0, and `buttplug_server_device_config` 13.0.0.
+
+## Other
+
+- Update external dependencies (`reqwest` 0.13.6, `rustls` 0.23.49, `tokio` 1.55.1, `uuid` 1.30.0, etc.).
+
 # 12.0.0 (2026-09-18)
 
 ## Breaking Changes

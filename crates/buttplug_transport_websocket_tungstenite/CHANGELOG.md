@@ -1,3 +1,22 @@
+# 13.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update `buttplug_core` dependency to 12.0.0.
+
+## Features
+
+- Send explicit WebSocket `CloseFrame` status codes on disconnect (#550, `cbec5308`).
+
+## Bugfixes
+
+- Use an interval for the ping timer and emit disconnect on ping timeout (`40a5d1b9`).
+- Flush queued replies to peer close frames (`2178697a`).
+
+## Other
+
+- Update external dependencies (`jsonschema` 0.68.0, `rustls` 0.23.49, `tokio` 1.55.1, `uuid` 1.30.0, etc.).
+
 # 12.0.0 (2026-09-18)
 
 ## Breaking Changes

@@ -1,3 +1,18 @@
+# 13.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update internal dependencies to `buttplug_core` 12.0.0, `buttplug_server` 13.0.0, and `buttplug_server_device_config` 13.0.0.
+
+## Bugfixes
+
+- Discover GATT services even when a device is already connected by the OS/BlueZ (#1014, `2e13dcf3`).
+- Update `btleplug` to 0.13.7.
+
+## Other
+
+- Update external dependencies (`tokio` 1.55.1, `uuid` 1.30.0, `async-trait` 0.1.95, etc.).
+
 # 12.0.3 (2026-10-03)
 
 ## Bugfixes

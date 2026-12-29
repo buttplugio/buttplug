@@ -1,3 +1,17 @@
+# 13.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update internal dependencies to `buttplug_core` 12.0.0, `buttplug_client` 12.0.0, and the 13.0.0 server/hwmgr release line.
+
+## Features
+
+- Wire serial port manager configuration so serial ports are only scanned when concrete ports are configured (#484, `28f76fd1`).
+
+## Other
+
+- Update external dependencies (`tokio` 1.55.1, `thiserror` 2.0.27, etc.).
+
 # 12.0.4 (2026-10-03)
 
 ## Bugfixes

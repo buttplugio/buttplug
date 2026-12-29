@@ -1,3 +1,30 @@
+# 13.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update `buttplug_core` to 12.0.0 and `buttplug_server_device_config` to 13.0.0.
+
+## Features
+
+- Add protocol support for Auxfun Mid Sex Machine (`fredorch-rotary`, #869), DG-Lab Civet and Opossum (#966, `3c98361b`, `c0db2de2`), TryFun Rock (`59c3c9b4`), VibesOnly (`68f8ce31`), Mizz Zee v4/v5 (`82dfee4f`), AAV Peristaltic Prostate Stimulator (`a9f567dc`), Arcwave Orbit (`2bfc8660`), Kaotik Labs (`d5010b3d`), We-Vibe Chorus Pro (`fdda49e1`), We-Vibe Wand 2 battery level (`71a03c26`), Kiiroo Julio (`6a98e40b`), Mononii Skullman (`eae5ae0e`), IntoYou Prostate Massager (`62e8403e`), Tingon M2 (`b5a38ec2`), and additional Utimi devices (`035ee4c0`).
+- Switch Svakom Alex V2 to oscillator (#1016).
+- Support restricting serial port scanning to configured concrete ports (#484, `28f76fd1`).
+
+## Bugfixes
+
+- Set subscribed sensor bit before spawning protocol listener task (#1032, `de0d9e20`).
+- Clean up HoneyPlayBox keepalive task and re-enable protocol tests (#838, `ea2902fb`).
+- Preserve Svakom Iker stop commands, send pulsator packets only on changes, bound VibesOnly auth retries with WASM-safe timers, and prevent duplicate DG-Lab Civet readings (`60c2ccba`, `c709a6d3`, `7d928dc2`, `15c2773d`).
+- Guard arithmetic and avoid temporary allocation in We-Vibe Chorus Pro (`d11e8f74`).
+- Restore decrypted battery reads for Galaku devices and decode Galaku Peach Air battery replies (#1010, `b1f992a2`, `76a7bb14`).
+- Only read DG-Lab pressure from `0xD0` reports and guard waveform spawning when no outputs are available (#1002, `97b0ed24`, `40580934`).
+- Fix Svakom Jordan thrust speed via master level command (`e7b549af`).
+- Fix TryFun META2 inverted rotate direction (#979, `17829728`) and checksum overflow (`ac9a76aa`).
+
+## Other
+
+- Update external dependencies (`jsonschema` 0.68.0, `tokio` 1.55.1, `uuid` 1.30.0, `rand` 0.10.5, etc.).
+
 # 12.0.2 (2026-10-03)
 
 ## Bugfixes

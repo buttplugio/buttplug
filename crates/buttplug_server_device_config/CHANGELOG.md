@@ -1,13 +1,30 @@
-# Unreleased
+# 13.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update `buttplug_core` dependency to 12.0.0.
+
+## Features
+
+- Update embedded device configuration to v5.95:
+  - Add device definitions for Galaku GK-Cyber (G192) (#863), Auxfun Mid Sex Machine (#869), We-Vibe Sync Go (#794), Hismith Max (#1006), Svakom Klitty (#1007), JoyHub Pylon (#959), Honey Play Box Cupid (#997), Lovense Nora 2 (#1019), Galaku Peach Air (#1010), TryFun Rock and META2SE/BH2PRO/BHSE/BHMAX (#980, `59c3c9b4`, `74e31287`), DG-Lab Civet and Opossum (#966, `3c98361b`, `c0db2de2`), VibesOnly (`68f8ce31`), Mizz Zee v4/v5 (`82dfee4f`, `d9fbd43e`), AAV Peristaltic Prostate Stimulator (`a9f567dc`), Arcwave Orbit (`2bfc8660`), Kaotik Labs (`d5010b3d`), We-Vibe Chorus Pro (`fdda49e1`), MagicMotion Flamingo Max (`5223ee5f`), Kiiroo Keon 2 "Wild Life Limited Edition" (`a4ea93bc`), Kiiroo Julio (`6a98e40b`), Secret Lover Bill (`ddc1e2e0`), Mononii Skullman (`eae5ae0e`), IntoYou Prostate Massager (`62e8403e`), Tingon M2 (`b5a38ec2`), additional Utimi (`035ee4c0`), and JoyHub devices (Pyrra, Mega, Paean, Ping, Vegar, Pelor, Eudora; `693554d6`, `224ddf34`, `fc868fd7`, `ac88e890`, `f5da0e5b`, `46e0363f`, `7214f0bf`).
+  - Add Satisfyer BLE battery level sensor support (#787) and We-Vibe Wand 2 battery level (`71a03c26`).
+  - Add Svakom Ella Neo / Pulse Lite Neo advertised names (#995), HPB-134 identifier for Vibrosa Mini (#992), new Galaku Unicorn identifier (`1cd42e13`), and wider Hismith name matcher (`98f5309b`).
+  - Switch Svakom Alex V2 to oscillator (#1016).
 
 ## Bugfixes
 
-- Remove duplicate device and feature ids from protocol configs (device config v5.82 and v5.83). Device ids are resolved globally when loading user configs, so a shared device id could attach a saved user config to the wrong device; a feature id repeated within a device resolved to the wrong feature. Saved user configs for these devices will lose their custom settings once and be rebuilt from the base definitions: DG-Lab Opossum, Duopeak Saphette, Honey Play Box Oly 2, Honey Play Box Puff, JoyHub Mecha, JoyHub Ping, The Handy (FW4+), Umove, Vibio.
-- Svakom Jordan thrust (oscillate) now has a 0–255 speed range instead of 0–5, matching the hardware (device config v5.84). Saved user configs with a custom oscillate range were limited on the old 0–5 scale and will only reach near-zero thrust until the range is reset.
+- Remove duplicate device and feature ids from protocol configs (device config v5.82 and v5.83; #987, `a2345d4c`, `161b28bc`). Device ids are resolved globally when loading user configs, so a shared device id could attach a saved user config to the wrong device; a feature id repeated within a device resolved to the wrong feature. Saved user configs for these devices will lose their custom settings once and be rebuilt from the base definitions: DG-Lab Opossum, Duopeak Saphette, Honey Play Box Oly 2, Honey Play Box Puff, JoyHub Mecha, JoyHub Ping, The Handy (FW4+), Umove, Vibio.
+- Svakom Jordan thrust (oscillate) now has a 0–255 speed range instead of 0–5, matching the hardware (device config v5.84; `e7b549af`). Saved user configs with a custom oscillate range were limited on the old 0–5 scale and will only reach near-zero thrust until the range is reset.
+- Validate user outputs, inherit base defaults, and preserve user restrictions when stale outputs or empty feature lists are present (#788, #1026, `cd9c64ea`, `9338f054`).
+- Filter disabled outputs when converting to `DeviceFeatureOutput` (#873, `a8f3c8d8`).
+- Set Vorze Piston max linear position to 200 (#996, `c3f0e328`).
+- Fix JoyHub Pyrra vibrator output and Utimi typo (`224113db`).
 
 ## Other
 
-- Fail the device config build when protocol files contain duplicate device or feature ids. SDL gamepad layouts are exempt from the cross-device feature rule, since they share channel feature ids so user settings survive a layout change.
+- Fail the device config build when protocol files contain duplicate device or feature ids (`3406e41a`). SDL gamepad layouts are exempt from the cross-device feature rule, since they share channel feature ids so user settings survive a layout change.
+- Update external dependencies (`jsonschema` 0.68.0, `uuid` 1.30.0, `thiserror` 2.0.27, etc.).
 
 # 12.0.1 (2026-09-27)
 

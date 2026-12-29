@@ -1,3 +1,9 @@
+# 13.0.0 (2026-12-29)
+
+## Breaking Changes
+
+- Update re-exported internal dependencies to `buttplug_core` 12.0.0, `buttplug_client` 12.0.0, and the 13.0.0 server, hardware manager, and websocket transport release line.
+
 # 12.0.0 (2026-09-18)
 
 ## Breaking Changes

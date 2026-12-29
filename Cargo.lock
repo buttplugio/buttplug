@@ -401,7 +401,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "buttplug"
-version = "12.0.0"
+version = "13.0.0"
 dependencies = [
  "buttplug_client",
  "buttplug_transport_websocket_tungstenite",
@@ -429,7 +429,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_client"
-version = "11.0.1"
+version = "12.0.0"
 dependencies = [
  "buttplug_core",
  "dashmap",
@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_client_in_process"
-version = "12.0.4"
+version = "13.0.0"
 dependencies = [
  "buttplug_client",
  "buttplug_core",
@@ -472,7 +472,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_core"
-version = "11.0.2"
+version = "12.0.0"
 dependencies = [
  "async-stream",
  "cfg-if",
@@ -504,7 +504,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server"
-version = "12.0.2"
+version = "13.0.0"
 dependencies = [
  "aes",
  "async-trait",
@@ -543,7 +543,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_device_config"
-version = "12.0.1"
+version = "13.0.0"
 dependencies = [
  "buttplug_core",
  "dashmap",
@@ -567,7 +567,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_btleplug"
-version = "12.0.3"
+version = "13.0.0"
 dependencies = [
  "async-trait",
  "btleplug",
@@ -586,7 +586,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_lovense_connect"
-version = "12.0.0"
+version = "13.0.0"
 dependencies = [
  "async-trait",
  "buttplug_core",
@@ -609,7 +609,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_lovense_dongle"
-version = "12.0.1"
+version = "13.0.0"
 dependencies = [
  "async-trait",
  "buttplug_core",
@@ -632,7 +632,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_sdl_gamepad"
-version = "12.0.1"
+version = "13.0.0"
 dependencies = [
  "async-trait",
  "buttplug_core",
@@ -653,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_serial"
-version = "12.0.0"
+version = "13.0.0"
 dependencies = [
  "async-trait",
  "buttplug_core",
@@ -673,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_webbluetooth"
-version = "12.0.0"
+version = "13.0.0"
 dependencies = [
  "async-trait",
  "buttplug_core",
@@ -690,7 +690,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_websocket"
-version = "12.0.0"
+version = "13.0.0"
 dependencies = [
  "async-trait",
  "buttplug_core",
@@ -739,7 +739,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_transport_websocket_tungstenite"
-version = "12.0.0"
+version = "13.0.0"
 dependencies = [
  "buttplug_core",
  "dashmap",
@@ -763,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_wasm"
-version = "4.0.1"
+version = "5.0.0"
 dependencies = [
  "buttplug_core",
  "buttplug_server",
@@ -1944,7 +1944,7 @@ dependencies = [
 
 [[package]]
 name = "intiface-engine"
-version = "5.0.5"
+version = "6.0.0"
 dependencies = [
  "anyhow",
  "argh",
