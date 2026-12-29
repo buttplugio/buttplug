@@ -84,7 +84,7 @@ impl ProtocolHandler for Kaotik {
           0x55,
           0x0d,
           if speed == 0 { 0x00 } else { 0x01 },
-          speed as u8,
+          speed.unsigned_abs() as u8,
           0x00,
           0x00,
           0x00,

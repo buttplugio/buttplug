@@ -100,10 +100,7 @@ impl WeVibeChorus {
   fn three_motor_packet(&self) -> Vec<u8> {
     // Features keep the two-motor Chorus order (internal, external), with the external base
     // added as feature 2, so feature 0 goes in the middle slot.
-    let speeds: Vec<u8> = [1, 0, 2]
-      .iter()
-      .map(|&i| self.speeds[i].load(Ordering::Relaxed))
-      .collect();
+    let speeds = [1, 0, 2].map(|i| self.speeds[i].load(Ordering::Relaxed));
     let pattern = |speed: u8| if speed == 0 { 0xaa } else { 0x03 };
     vec![
       0xe0,

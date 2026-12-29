@@ -42,7 +42,7 @@ impl ProtocolHandler for MizzZeeV4 {
         if speed == 0 {
           vec![0xA1, 0x0B, 0xAC]
         } else {
-          vec![0xA2, speed as u8, 0xA2 + speed as u8]
+          vec![0xA2, speed as u8, 0xA2u8.wrapping_add(speed as u8)]
         },
         true,
       )

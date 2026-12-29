@@ -95,6 +95,6 @@ impl ProtocolHandler for SexverseV6 {
     _feature_id: Uuid,
     speed: i32,
   ) -> Result<Vec<HardwareCommand>, ButtplugDeviceError> {
-    self.generate_command(feature_index, i32::abs(speed) as u32)
+    self.generate_command(feature_index, speed.unsigned_abs())
   }
 }
