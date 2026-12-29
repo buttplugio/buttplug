@@ -374,11 +374,14 @@ macro_rules! impl_output_type_conversions {
       }
     }
 
-    impl From<&ServerDeviceFeatureOutput> for DeviceFeatureOutput {
-      fn from(val: &ServerDeviceFeatureOutput) -> Self {
-        match val {
-          $(ServerDeviceFeatureOutput::$variant(p) => DeviceFeatureOutput::$variant(p.into()),)+
+    impl ServerDeviceFeatureOutput {
+      pub fn to_device_feature_output(&self) -> Option<DeviceFeatureOutput> {
+        if self.is_disabled() {
+          return None;
         }
+        Some(match self {
+          $(ServerDeviceFeatureOutput::$variant(p) => DeviceFeatureOutput::$variant(p.into()),)+
+        })
       }
     }
   };
@@ -605,8 +608,7 @@ impl ServerDeviceFeature {
     let output: SmallVecEnumMap<DeviceFeatureOutput, 1> = self
       .output
       .iter()
-      .filter(|o| !o.is_disabled())
-      .map(|o| o.into())
+      .filter_map(ServerDeviceFeatureOutput::to_device_feature_output)
       .collect();
     let input: SmallVecEnumMap<DeviceFeatureInput, 1> =
       self.input.iter().map(|i| i.into()).collect();
@@ -616,5 +618,51 @@ impl ServerDeviceFeature {
       &output,
       &input,
     ))
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use buttplug_core::message::DeviceFeatureOutputLimits;
+
+  #[test]
+  fn disabled_output_is_filtered_by_to_device_feature_output_and_as_device_feature() {
+    let enabled =
+      ServerDeviceFeatureOutput::Vibrate(ServerDeviceFeatureOutputValueProperties::new(
+        RangeWithLimit::new(RangeInclusive::new(0, 20)),
+        false,
+      ));
+    let disabled =
+      ServerDeviceFeatureOutput::Oscillate(ServerDeviceFeatureOutputValueProperties::new(
+        RangeWithLimit::new(RangeInclusive::new(0, 10)),
+        true,
+      ));
+
+    assert!(disabled.to_device_feature_output().is_none());
+    let converted = enabled
+      .to_device_feature_output()
+      .expect("enabled output should convert");
+    assert_eq!(converted.output_type(), OutputType::Vibrate);
+    if let DeviceFeatureOutput::Vibrate(props) = converted {
+      assert_eq!(props.step_limit(), RangeInclusive::new(0, 20));
+    } else {
+      panic!("expected Vibrate output");
+    }
+
+    let feature = ServerDeviceFeature::new(
+      0,
+      "test".to_owned(),
+      Uuid::new_v4(),
+      None,
+      None,
+      vec![enabled, disabled].into_iter().collect(),
+      SmallVecEnumMap::default(),
+    );
+    let client_feature = feature
+      .as_device_feature()
+      .expect("feature conversion should succeed");
+    assert!(client_feature.get_output(OutputType::Vibrate).is_some());
+    assert!(client_feature.get_output(OutputType::Oscillate).is_none());
   }
 }
