@@ -102,7 +102,10 @@ pub fn setup_server_device_comm_managers(
     }
     if args.use_serial_port() {
       info!("Including Serial Port Support");
-      server_builder.comm_manager(SerialPortCommunicationManagerBuilder::default());
+      server_builder.comm_manager(
+        SerialPortCommunicationManagerBuilder::default()
+          .device_configuration_manager(server_builder.device_configuration_manager()),
+      );
     }
   }
   // SDL3 gamepad support, desktop only: SDL's C build has no mobile story in

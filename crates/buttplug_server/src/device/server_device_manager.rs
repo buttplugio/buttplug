@@ -114,6 +114,10 @@ impl ServerDeviceManagerBuilder {
     self
   }
 
+  pub fn device_configuration_manager(&self) -> Arc<DeviceConfigurationManager> {
+    self.device_configuration_manager.clone()
+  }
+
   pub fn add_simulated_devices_if_configured(&mut self) -> &mut Self {
     let simulated_devices = self.device_configuration_manager.simulated_devices();
     if !simulated_devices.is_empty() {

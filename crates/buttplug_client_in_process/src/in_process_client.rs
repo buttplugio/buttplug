@@ -91,7 +91,10 @@ fn register_comm_managers(
   ))]
   {
     use buttplug_server_hwmgr_serial::SerialPortCommunicationManagerBuilder;
-    device_manager_builder.comm_manager(SerialPortCommunicationManagerBuilder::default());
+    device_manager_builder.comm_manager(
+      SerialPortCommunicationManagerBuilder::default()
+        .device_configuration_manager(device_manager_builder.device_configuration_manager()),
+    );
     registered.push("serial");
   }
   #[cfg(feature = "lovense-connect-service-manager")]
