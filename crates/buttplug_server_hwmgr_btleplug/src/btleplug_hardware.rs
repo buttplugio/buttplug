@@ -111,12 +111,12 @@ impl<T: Peripheral> HardwareConnector for BtleplugHardwareConnector<T> {
         );
         return Err(return_err);
       }
-      if let Err(err) = self.device.discover_services().await {
-        error!("BTLEPlug error discovering characteristics: {:?}", err);
-        return Err(ButtplugDeviceError::DeviceConnectionError(format!(
-          "BTLEPlug error discovering characteristics: {err:?}"
-        )));
-      }
+    }
+    if let Err(err) = self.device.discover_services().await {
+      error!("BTLEPlug error discovering characteristics: {:?}", err);
+      return Err(ButtplugDeviceError::DeviceConnectionError(format!(
+        "BTLEPlug error discovering characteristics: {err:?}"
+      )));
     }
     Ok(Box::new(BtleplugHardwareSpecializer::new(
       &self.name,
