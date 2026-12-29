@@ -1,0 +1,22 @@
+name: Weekly Unlocked Dependency Check
+
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+jobs:
+  check-unlocked:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install required packages
+        run: |
+          sudo apt-get -y update
+          sudo apt-get -y install libudev-dev libusb-1.0-0-dev libdbus-1-dev
+      - name: Rust toolchain fetch
+        uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
+      - name: Update dependencies and run tests
+        run: |
+          cargo update
+          cargo test

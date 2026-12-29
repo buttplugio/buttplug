@@ -55,7 +55,7 @@ jobs:
           key: ${{ matrix.platform }}-${{ matrix.arch }}
 
       - name: Build release binary
-        run: cargo build --release -p intiface-engine
+        run: cargo build --release --locked -p intiface-engine
 
       - name: Prepare artifact
         shell: bash
