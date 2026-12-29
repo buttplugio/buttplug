@@ -88,7 +88,7 @@ configurations:
       hw_position_with_duration:
         value:
         - 0
-        - 99
+        - 200
         duration:
         - 0
         - 100000
