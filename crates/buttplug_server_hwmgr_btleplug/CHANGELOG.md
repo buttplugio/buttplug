@@ -11,7 +11,7 @@
 
 ## Other
 
-- Update external dependencies (`tokio` 1.55.1, `uuid` 1.30.0, `async-trait` 0.1.95, etc.).
+- Update external dependencies (`windows` 0.101.0, `tokio` 1.55.1, `uuid` 1.30.0, `async-trait` 0.1.95, etc.).
 
 # 12.0.3 (2026-10-03)
 

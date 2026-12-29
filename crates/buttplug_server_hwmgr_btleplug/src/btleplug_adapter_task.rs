@@ -178,7 +178,7 @@ impl BtleplugAdapterTask {
               let device_id = adapter
                 .DeviceId()
                 .expect("Considering infallible at this point")
-                .to_string();
+                .to_string_lossy();
               info!("Windows Bluetooth Adapter ID: {:?}", device_id);
               let device_manufacturer = if device_id.contains("VID_0A12") {
                 "Cambridge Silicon Radio (CSR)"

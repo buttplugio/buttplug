@@ -3,10 +3,11 @@
 ## Breaking Changes
 
 - `InputTypeReading::Pressure` now carries `InputValue<i32>` instead of `InputValue<u32>` to support negative pressure readings (#966, `3c98361b`, `60c2ccba`). Rust callers that construct or consume pressure readings should use signed values.
+- `SmallVecEnumMap` now wraps `smallvec::SmallVec<V, N>` (`smallvec` 2.0.0; requires Rust 1.100+).
 
 ## Other
 
-- Update external dependencies (`jsonschema` 0.68.0, `tokio` 1.55.1, `thiserror` 2.0.27, `getrandom` 0.4.4 `wasm_js` unification for `wasm32`).
+- Update external dependencies (`jsonschema` 0.68.0, `smallvec` 2.0.0, `tokio` 1.55.1, `thiserror` 2.0.27, `getrandom` 0.4.4 `wasm_js` unification for `wasm32`).
 
 # 11.0.2 (2026-09-27)
 

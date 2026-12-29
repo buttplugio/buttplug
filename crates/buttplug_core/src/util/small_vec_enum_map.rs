@@ -39,10 +39,10 @@ const UNSUPPORTED: &str = "SmallVecEnumMap only supports enums where every activ
 ///
 /// See the [module docs](self) for usage and constraints.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SmallVecEnumMap<V, const N: usize>(pub SmallVec<[V; N]>);
+pub struct SmallVecEnumMap<V, const N: usize>(pub SmallVec<V, N>);
 
 impl<V, const N: usize> Deref for SmallVecEnumMap<V, N> {
-  type Target = SmallVec<[V; N]>;
+  type Target = SmallVec<V, N>;
 
   fn deref(&self) -> &Self::Target {
     &self.0
@@ -55,8 +55,8 @@ impl<V, const N: usize> DerefMut for SmallVecEnumMap<V, N> {
   }
 }
 
-impl<V, const N: usize> From<SmallVec<[V; N]>> for SmallVecEnumMap<V, N> {
-  fn from(inner: SmallVec<[V; N]>) -> Self {
+impl<V, const N: usize> From<SmallVec<V, N>> for SmallVecEnumMap<V, N> {
+  fn from(inner: SmallVec<V, N>) -> Self {
     SmallVecEnumMap(inner)
   }
 }
