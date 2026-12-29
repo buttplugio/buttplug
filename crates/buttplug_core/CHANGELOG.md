@@ -1,3 +1,9 @@
+# Unreleased
+
+## Breaking Changes
+
+- `InputTypeReading::Pressure` now carries `InputValue<i32>` instead of `InputValue<u32>` to support negative pressure readings. Rust callers that construct or consume pressure readings should use signed values.
+
 # 11.0.2 (2026-09-27)
 
 ## Bugfixes

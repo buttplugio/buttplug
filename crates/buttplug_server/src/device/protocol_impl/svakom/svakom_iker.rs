@@ -64,7 +64,11 @@ impl ProtocolHandler for SvakomIker {
     let vibe0 = self.last_speeds[0].load(Ordering::Relaxed);
     let vibe1 = self.last_speeds[1].load(Ordering::Relaxed);
     if vibe0 == 0 && vibe1 == 0 {
-      return Ok(vec![vibrator_packet(0)]);
+      let mut packets = vec![vibrator_packet(0)];
+      if feature_index == 1 {
+        packets.push(pulsator_packet(0));
+      }
+      return Ok(packets);
     }
     if feature_index == 1 {
       // Sending the vibrator packet here would stop and restart the pulsator on every pulsator
@@ -85,6 +89,50 @@ mod tests {
   use super::SvakomIker;
   use crate::device::{hardware::HardwareCommand, protocol::ProtocolHandler};
   use uuid::Uuid;
+
+  #[test]
+  fn pulsator_stop_survives_batched_vibrator_restart() {
+    for stop_both in [false, true] {
+      let iker = SvakomIker::default();
+      let (vibrator, pulsator) = (Uuid::new_v4(), Uuid::new_v4());
+      if stop_both {
+        iker.handle_output_vibrate_cmd(0, vibrator, 4).unwrap();
+      }
+      iker.handle_output_vibrate_cmd(1, pulsator, 3).unwrap();
+
+      let mut pending: Vec<HardwareCommand> = vec![];
+      if stop_both {
+        for cmd in iker.handle_output_vibrate_cmd(0, vibrator, 0).unwrap() {
+          pending.retain(|existing| !cmd.overlaps(existing));
+          pending.push(cmd);
+        }
+      }
+      for cmd in iker.handle_output_vibrate_cmd(1, pulsator, 0).unwrap() {
+        pending.retain(|existing| !cmd.overlaps(existing));
+        pending.push(cmd);
+      }
+      for cmd in iker.handle_output_vibrate_cmd(0, vibrator, 5).unwrap() {
+        pending.retain(|existing| !cmd.overlaps(existing));
+        pending.push(cmd);
+      }
+
+      let data: Vec<Vec<u8>> = pending
+        .iter()
+        .map(|cmd| match cmd {
+          HardwareCommand::Write(write) => write.data().clone(),
+          _ => panic!("Expected a write command"),
+        })
+        .collect();
+      assert_eq!(
+        data,
+        vec![
+          vec![0x55, 0x07, 0x00, 0x00, 0x00, 0x00],
+          vec![0x55, 0x03, 0x03, 0x00, 0x01, 0x05]
+        ],
+        "stop_both: {stop_both}"
+      );
+    }
+  }
 
   #[test]
   fn vibrator_stop_survives_batching_while_pulsator_runs() {

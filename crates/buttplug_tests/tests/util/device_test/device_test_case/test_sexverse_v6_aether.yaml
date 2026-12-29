@@ -1,5 +1,5 @@
 devices:
-  - identifier: 
+  - identifier:
       name: "A06K01C"
     expected_name: "Sexverse Aether"
 device_init:

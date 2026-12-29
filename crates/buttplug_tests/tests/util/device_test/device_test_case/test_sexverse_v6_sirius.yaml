@@ -1,5 +1,5 @@
 devices:
-  - identifier: 
+  - identifier:
       name: "A14M01C"
     expected_name: "Sexverse Sirius"
 device_init:

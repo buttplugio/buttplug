@@ -1,5 +1,5 @@
 devices:
-  - identifier: 
+  - identifier:
       name: "Pulse Lite Neo"
     expected_name: "Svakom Pulse Lite Neo"
 device_commands:

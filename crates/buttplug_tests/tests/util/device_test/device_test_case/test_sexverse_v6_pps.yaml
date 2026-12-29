@@ -1,5 +1,5 @@
 devices:
-  - identifier: 
+  - identifier:
       name: "LLYS091"
     expected_name: "AAV Peristaltic Prostate Stimulator"
 device_init:

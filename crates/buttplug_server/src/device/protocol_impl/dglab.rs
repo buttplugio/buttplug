@@ -14,7 +14,7 @@ use futures::{
 use std::pin::Pin;
 use std::sync::{
   Arc,
-  atomic::{AtomicU8, Ordering},
+  atomic::{AtomicU8, AtomicU64, Ordering},
 };
 use std::time::Duration;
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -112,6 +112,7 @@ pub struct DGLab {
   speeds: [AtomicU8; 2],
   // Set of sensors we've subscribed to for updates.
   subscribed_sensors: Arc<AtomicU8>,
+  subscription_epoch: Arc<AtomicU64>,
   event_stream: broadcast::Sender<ButtplugServerDeviceMessage>,
 }
 
@@ -121,6 +122,7 @@ impl Default for DGLab {
     Self {
       speeds: [AtomicU8::new(0), AtomicU8::new(0)],
       subscribed_sensors: Arc::new(AtomicU8::new(0)),
+      subscription_epoch: Arc::new(AtomicU64::new(0)),
       event_stream: sender,
     }
   }
@@ -175,6 +177,7 @@ impl ProtocolHandler for DGLab {
     // Readout value: 0xD001xxxxxxxxxxxx1603xxxxxxxxxx
     // Byte 7-8: i16 pressure in kPa * 100 (we don't do decimal, so * 10 to get Pa)
     let stream_sensors = self.subscribed_sensors.clone();
+    let subscription_epoch = self.subscription_epoch.clone();
     async move {
       // If we have no sensors we're currently subscribed to, we'll need to bring up our BLE
       // characteristic subscription.
@@ -185,6 +188,7 @@ impl ProtocolHandler for DGLab {
         let sender = self.event_stream.clone();
         let mut hardware_stream = device.event_stream();
         let stream_sensors = stream_sensors.clone();
+        let listener_epoch = subscription_epoch.load(Ordering::SeqCst);
         debug!("Starting DGLab subscription");
         // If we subscribe successfully, we need to set up our event handler.
         buttplug_core::spawn!("DGLab subscription event handler", async move {
@@ -199,8 +203,11 @@ impl ProtocolHandler for DGLab {
               Err(RecvError::Closed) => break,
             };
             let subscribed_sensors = stream_sensors.load(Ordering::Relaxed);
-            // If we have no receivers, quit.
-            if sender.receiver_count() == 0 || subscribed_sensors == 0 {
+            // If we have no receivers or this subscription has ended, quit.
+            if sender.receiver_count() == 0
+              || subscribed_sensors == 0
+              || subscription_epoch.load(Ordering::SeqCst) != listener_epoch
+            {
               return;
             }
             if let HardwareEvent::Notification(_, endpoint, data) = info
@@ -258,6 +265,7 @@ impl ProtocolHandler for DGLab {
       return future::ready(Ok(())).boxed();
     }
     let sensors = self.subscribed_sensors.clone();
+    let subscription_epoch = self.subscription_epoch.clone();
     async move {
       // If we have no sensors we're currently subscribed to, we'll need to bring up our BLE
       // characteristic subscription.
@@ -268,6 +276,7 @@ impl ProtocolHandler for DGLab {
       );
       info!("Sensor after: {}", sensors.load(Ordering::Relaxed));
       if sensors.load(Ordering::Relaxed) == 0 {
+        subscription_epoch.fetch_add(1, Ordering::SeqCst);
         device
           .unsubscribe(&HardwareUnsubscribeCmd::new(feature_id, Endpoint::Rx))
           .await?;
@@ -281,5 +290,113 @@ impl ProtocolHandler for DGLab {
     &self,
   ) -> Pin<Box<dyn futures::Stream<Item = ButtplugServerDeviceMessage> + Send>> {
     convert_broadcast_receiver_to_stream(self.event_stream.subscribe()).boxed()
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::device::hardware::{HardwareInternal, HardwareReadCmd, HardwareReading};
+
+  struct PressureHardware {
+    events: broadcast::Sender<HardwareEvent>,
+  }
+
+  impl HardwareInternal for PressureHardware {
+    fn disconnect(&self) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+
+    fn event_stream(&self) -> broadcast::Receiver<HardwareEvent> {
+      self.events.subscribe()
+    }
+
+    fn read_value(
+      &self,
+      _msg: &HardwareReadCmd,
+    ) -> BoxFuture<'static, Result<HardwareReading, ButtplugDeviceError>> {
+      future::ready(Ok(HardwareReading::new(Endpoint::Rx, &[]))).boxed()
+    }
+
+    fn write_value(
+      &self,
+      _msg: &HardwareWriteCmd,
+    ) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+
+    fn subscribe(
+      &self,
+      _msg: &HardwareSubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+
+    fn unsubscribe(
+      &self,
+      _msg: &HardwareUnsubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+  }
+
+  #[tokio::test]
+  async fn rapid_resubscribe_does_not_duplicate_pressure_readings() {
+    let (events, _) = broadcast::channel(16);
+    let hardware = Arc::new(Hardware::new(
+      "DGLab Civet",
+      "test-address",
+      &[Endpoint::Rx],
+      &None,
+      false,
+      Box::new(PressureHardware {
+        events: events.clone(),
+      }),
+    ));
+    let handler = DGLab::default();
+    let mut readings = handler.event_stream();
+    let feature_id = Uuid::new_v4();
+
+    handler
+      .handle_input_subscribe_cmd(1, hardware.clone(), 0, feature_id, InputType::Pressure)
+      .await
+      .expect("first subscription should succeed");
+    handler
+      .handle_input_unsubscribe_cmd(hardware.clone(), 0, feature_id, InputType::Pressure)
+      .await
+      .expect("unsubscription should succeed");
+    handler
+      .handle_input_subscribe_cmd(1, hardware, 0, feature_id, InputType::Pressure)
+      .await
+      .expect("second subscription should succeed");
+
+    let mut notification = vec![0xD0; 10];
+    notification[8..10].copy_from_slice(&42i16.to_le_bytes());
+    events
+      .send(HardwareEvent::Notification(
+        "test-address".to_owned(),
+        Endpoint::Rx,
+        notification,
+      ))
+      .expect("a listener should receive the notification");
+
+    let reading = tokio::time::timeout(Duration::from_secs(1), readings.next())
+      .await
+      .expect("pressure reading should arrive")
+      .expect("event stream should remain open");
+    assert_eq!(
+      reading,
+      ButtplugServerDeviceMessage::SensorReading(InputReadingV4::new(
+        1,
+        0,
+        buttplug_core::message::InputTypeReading::Pressure(InputValue::new(420)),
+      ))
+    );
+    assert!(
+      tokio::time::timeout(Duration::from_millis(100), readings.next())
+        .await
+        .is_err(),
+      "an old listener must not emit a second reading"
+    );
   }
 }

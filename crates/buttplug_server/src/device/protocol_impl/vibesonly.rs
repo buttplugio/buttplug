@@ -103,6 +103,17 @@ fn is_light_response(plaintext: &str) -> bool {
   plaintext.starts_with("Light:")
 }
 
+async fn receive_auth_event(
+  event_receiver: &mut tokio::sync::broadcast::Receiver<HardwareEvent>,
+  deadline: Instant,
+) -> Option<Result<HardwareEvent, RecvError>> {
+  let remaining = deadline.checked_duration_since(Instant::now())?;
+  select! {
+    res = event_receiver.recv().fuse() => Some(res),
+    _ = async_manager::sleep(remaining).fuse() => None,
+  }
+}
+
 async fn wait_for_battery_response(
   event_receiver: &mut tokio::sync::broadcast::Receiver<HardwareEvent>,
   device_index: u32,
@@ -190,13 +201,11 @@ impl ProtocolInitializer for VibesOnlyInitializer {
     info!("VibesOnly initial Auth sent (write-without-response)");
 
     let mut retries: u8 = 0;
+    let mut deadline = Instant::now() + VIBESONLY_AUTH_TIMEOUT;
 
     loop {
       debug!("VibesOnly waiting for auth response...");
-      let recv = select! {
-        res = event_receiver.recv().fuse() => Some(res),
-        _ = async_manager::sleep(VIBESONLY_AUTH_TIMEOUT).fuse() => None,
-      };
+      let recv = receive_auth_event(&mut event_receiver, deadline).await;
       match recv {
         Some(Ok(HardwareEvent::Notification(_, Endpoint::Rx, data))) => {
           debug!("VibesOnly raw RX: {:?} ({} bytes)", data, data.len());
@@ -273,6 +282,7 @@ impl ProtocolInitializer for VibesOnlyInitializer {
               false,
             ))
             .await?;
+          deadline = Instant::now() + VIBESONLY_AUTH_TIMEOUT;
         }
       }
     }
@@ -360,7 +370,44 @@ impl ProtocolHandler for VibesOnly {
 
 #[cfg(test)]
 mod tests {
-  use super::{command, decrypt, is_battery_response, is_light_response};
+  use super::{command, decrypt, is_battery_response, is_light_response, receive_auth_event};
+  use crate::device::hardware::HardwareEvent;
+  use buttplug_core::util::async_manager;
+  use buttplug_server_device_config::Endpoint;
+  use instant::Instant;
+  use std::time::Duration;
+  use tokio::sync::broadcast;
+
+  #[tokio::test]
+  async fn auth_deadline_expires_with_queued_notifications() {
+    let (sender, mut receiver) = broadcast::channel(512);
+    for _ in 0..256 {
+      sender
+        .send(HardwareEvent::Notification(
+          String::new(),
+          Endpoint::Rx,
+          command("Light:on;"),
+        ))
+        .unwrap();
+    }
+
+    let deadline = Instant::now() + Duration::from_millis(30);
+    let received = tokio::time::timeout(Duration::from_millis(250), async {
+      let mut received = 0;
+      while receive_auth_event(&mut receiver, deadline).await.is_some() {
+        received += 1;
+        async_manager::sleep(Duration::from_millis(1)).await;
+      }
+      received
+    })
+    .await
+    .expect("authentication deadline must expire despite queued notifications");
+    assert!(received > 0);
+    assert!(
+      received < 256,
+      "queued notifications must not extend the deadline"
+    );
+  }
 
   #[test]
   fn command_and_decrypt_round_trip() {
