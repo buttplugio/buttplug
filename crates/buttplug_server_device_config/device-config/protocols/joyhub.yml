@@ -2899,9 +2899,9 @@ configurations:
             - 255
       index: 0
     - id: 037ca7be-a6ca-41fb-8e50-2c82849f393d
-      description: Perineum  vibrator
+      description: Perineum vibrator
       output:
-        constrict:
+        vibrate:
           value:
             - 0
             - 255
