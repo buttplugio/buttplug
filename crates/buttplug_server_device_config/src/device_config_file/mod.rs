@@ -360,6 +360,11 @@ mod test {
 
     let version = get_internal_config_version();
     let custom_id = Uuid::new_v4();
+    let legacy_ident = crate::UserDeviceIdentifier::new(
+      "AA:BB:CC:DD:EE:FF",
+      "lovense",
+      &Some("CustomLovenseTest".to_owned()),
+    );
     let user_config = json!({
       "version": { "major": version.major(), "minor": version.minor() },
       "user_configs": {
@@ -373,7 +378,16 @@ mod test {
               }
             ]
           }
-        }
+        },
+        "devices": [{
+          "identifier": legacy_ident,
+          "config": {
+            "id": Uuid::new_v4(),
+            "base_id": custom_id,
+            "features": [],
+            "user_config": { "index": 7, "display_name": "Legacy Lovense", "allow": false, "deny": true }
+          }
+        }]
       }
     });
 
@@ -393,14 +407,22 @@ mod test {
         "CustomLovenseTest",
       ))
       .expect("custom user configuration exists");
+    let legacy_def = dcm
+      .user_device_definitions()
+      .get(&legacy_ident)
+      .expect("legacy user configuration exists");
 
     assert!(!default_def.features().is_empty());
     assert_eq!(custom_def.features().len(), default_def.features().len());
     assert_eq!(custom_def.name(), "Custom Lovense Inheriting Defaults");
+    assert_eq!(legacy_def.index(), 7);
+    assert_eq!(legacy_def.display_name().as_deref(), Some("Legacy Lovense"));
+    assert!(!dcm.address_allowed(legacy_ident.address()));
+    assert_eq!(legacy_def.features().len(), default_def.features().len());
   }
 
   #[test]
-  fn test_user_device_config_with_extra_output_is_skipped_without_failing_load() {
+  fn test_user_device_config_with_stale_output_is_ignored_without_failing_load() {
     use super::{BaseDeviceIdentifier, get_internal_config_version, load_protocol_configs};
     use crate::UserDeviceIdentifier;
     use uuid::Uuid;
@@ -422,6 +444,7 @@ mod test {
             "id": Uuid::new_v4(),
             "base_id": f.id(),
             "output": {
+              "vibrate": { "value": [0, 10], "disabled": true },
               "oscillate": { "value": [0, 10], "disabled": false }
             }
           })
@@ -435,23 +458,39 @@ mod test {
       .collect();
 
     let version = get_internal_config_version();
-    let user_ident =
+    let allow_ident =
       UserDeviceIdentifier::new("AA:BB:CC:DD:EE:FF", "lovense", &Some("default".to_owned()));
+    let deny_ident =
+      UserDeviceIdentifier::new("11:22:33:44:55:66", "lovense", &Some("default".to_owned()));
     let user_config = json!({
       "version": { "major": version.major(), "minor": version.minor() },
       "user_configs": {
         "devices": [
           {
-            "identifier": user_ident,
+            "identifier": allow_ident,
             "config": {
               "id": Uuid::new_v4(),
               "base_id": lovense_default.id(),
               "features": features,
               "user_config": {
-                "display_name": "Should Be Skipped",
-                "allow": false,
+                "display_name": "Retained Allow Device",
+                "allow": true,
                 "deny": false,
-                "index": 0
+                "index": 7
+              }
+            }
+          },
+          {
+            "identifier": deny_ident,
+            "config": {
+              "id": Uuid::new_v4(),
+              "base_id": lovense_default.id(),
+              "features": features.clone(),
+              "user_config": {
+                "display_name": "Retained Deny Device",
+                "allow": false,
+                "deny": true,
+                "index": 8
               }
             }
           }
@@ -464,9 +503,44 @@ mod test {
       .finish()
       .unwrap();
 
+    let allow_def = dcm
+      .user_device_definitions()
+      .get(&allow_ident)
+      .expect("allow-listed device config retained");
+    let deny_def = dcm
+      .user_device_definitions()
+      .get(&deny_ident)
+      .expect("deny-listed device config retained");
+    let feature = allow_def
+      .features()
+      .values()
+      .next()
+      .expect("vibrate feature retained");
+    let vibrate = feature
+      .get_output(buttplug_core::message::OutputType::Vibrate)
+      .expect("vibrate output retained");
+
     assert!(
-      !dcm.user_device_definitions().contains_key(&user_ident),
-      "mismatched user device config should be skipped so device falls back to base config"
+      feature
+        .get_output(buttplug_core::message::OutputType::Oscillate)
+        .is_none()
+    );
+    assert!(allow_def.allow());
+    assert!(!allow_def.deny());
+    assert_eq!(allow_def.index(), 7);
+    assert_eq!(
+      allow_def.display_name().as_deref(),
+      Some("Retained Allow Device")
+    );
+    assert!(deny_def.deny());
+    assert!(!dcm.address_allowed(deny_ident.address()));
+    assert!(dcm.address_allowed(allow_ident.address()));
+    assert!(vibrate.is_disabled());
+    assert!(!dcm.address_allowed("unlisted-device"));
+    let properties = vibrate.as_value_properties().unwrap();
+    assert_eq!(
+      properties.value.step_limit(),
+      buttplug_core::util::range::RangeInclusive::new(0, 10)
     );
   }
 }

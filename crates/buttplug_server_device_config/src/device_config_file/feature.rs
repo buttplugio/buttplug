@@ -293,13 +293,11 @@ impl ConfigUserDeviceFeature {
     for user_out in self.output.iter() {
       let key = user_out.variant_key();
       if base_feature.output.find_by_key(&key).is_none() {
-        return Err(ButtplugDeviceConfigError::InvalidOutputTypeConversion(
-          format!(
-            "user output type {:?} does not exist on base feature {}",
-            key,
-            base_feature.id()
-          ),
-        ));
+        warn!(
+          "Ignoring user output {:?} not supported by base feature {}",
+          key,
+          base_feature.id()
+        );
       }
     }
     let output: SmallVecEnumMap<ServerDeviceFeatureOutput, 1> = base_feature
@@ -364,7 +362,7 @@ mod tests {
   }
 
   #[test]
-  fn with_base_feature_rejects_output_missing_from_base() {
+  fn with_base_feature_ignores_output_missing_from_base() {
     let base = make_vibrate_base_feature();
     let mut user_outputs = SmallVecEnumMap::default();
     user_outputs.push(UserDeviceFeatureOutput::Oscillate(
@@ -379,11 +377,9 @@ mod tests {
       output: user_outputs,
     };
 
-    let err = user_feature.with_base_feature(&base).unwrap_err();
-    assert!(matches!(
-      err,
-      ButtplugDeviceConfigError::InvalidOutputTypeConversion(_)
-    ));
+    let merged = user_feature.with_base_feature(&base).unwrap();
+    assert!(merged.output.find_by_key(&OutputType::Oscillate).is_none());
+    assert!(merged.output.find_by_key(&OutputType::Vibrate).is_some());
   }
 
   #[test]

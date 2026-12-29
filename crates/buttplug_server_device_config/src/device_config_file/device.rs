@@ -120,13 +120,14 @@ impl ConfigUserDeviceDefinition {
     &self,
     base: &ServerDeviceDefinition,
   ) -> Result<ServerDeviceDefinition, ButtplugDeviceConfigError> {
-    let mut builder = ServerDeviceDefinitionBuilder::from_base(base, self.id, false);
+    let inherit_features = self.features.is_empty();
+    let mut builder = ServerDeviceDefinitionBuilder::from_base(base, self.id, inherit_features);
     builder.display_name(&self.user_config.display_name);
     builder.message_gap_ms(self.user_config.message_gap_ms);
     self.user_config.allow.then(|| builder.allow(true));
     self.user_config.deny.then(|| builder.deny(true));
     builder.index(self.user_config.index);
-    if self.features().len() != base.features().len() {
+    if !inherit_features && self.features().len() != base.features().len() {
       return Err(ButtplugDeviceConfigError::UserFeatureMismatch);
     }
     for feature in self.features() {
