@@ -6,12 +6,7 @@
 // for full license information.
 use crate::device::{
   hardware::{Hardware, HardwareCommand, HardwareEvent, HardwareSubscribeCmd, HardwareWriteCmd},
-  protocol::{
-    ProtocolHandler,
-    ProtocolIdentifier,
-    ProtocolInitializer,
-    generic_protocol_initializer_setup,
-  },
+  protocol::{ProtocolHandler, ProtocolIdentifier, ProtocolInitializer},
 };
 use async_trait::async_trait;
 use buttplug_core::{errors::ButtplugDeviceError, util::async_manager};
@@ -34,7 +29,44 @@ use uuid::{Uuid, uuid};
 
 const FREDORCH_COMMAND_TIMEOUT_MS: u64 = 100;
 const FREDORCH_ROTORY_PROTOCOL_UUID: Uuid = uuid!("0ec6598a-bfd1-4f47-9738-e8cd8ace6473");
-generic_protocol_initializer_setup!(FredorchRotary, "fredorch-rotary");
+
+pub mod setup {
+  use crate::device::protocol::{ProtocolIdentifier, ProtocolIdentifierFactory};
+  #[derive(Default)]
+  pub struct FredorchRotaryIdentifierFactory {}
+
+  impl ProtocolIdentifierFactory for FredorchRotaryIdentifierFactory {
+    fn identifier(&self) -> &str {
+      "fredorch-rotary"
+    }
+
+    fn create(&self) -> Box<dyn ProtocolIdentifier> {
+      Box::new(super::FredorchRotaryIdentifier::default())
+    }
+  }
+}
+
+#[derive(Default)]
+pub struct FredorchRotaryIdentifier {}
+
+#[async_trait]
+impl ProtocolIdentifier for FredorchRotaryIdentifier {
+  async fn identify(
+    &mut self,
+    hardware: Arc<Hardware>,
+    _: ProtocolCommunicationSpecifier,
+  ) -> Result<(UserDeviceIdentifier, Box<dyn ProtocolInitializer>), ButtplugDeviceError> {
+    let identifier = if hardware.name().starts_with("DJ24S_") {
+      "DJ24S".to_owned()
+    } else {
+      hardware.name().to_owned()
+    };
+    Ok((
+      UserDeviceIdentifier::new(hardware.address(), "fredorch-rotary", &Some(identifier)),
+      Box::new(FredorchRotaryInitializer::default()),
+    ))
+  }
+}
 
 #[derive(Default)]
 pub struct FredorchRotaryInitializer {}
@@ -224,5 +256,148 @@ impl ProtocolHandler for FredorchRotary {
     } else {
       Ok(vec![])
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::device::hardware::{
+    HardwareInternal,
+    HardwareReadCmd,
+    HardwareReading,
+    HardwareUnsubscribeCmd,
+  };
+  use buttplug_core::message::OutputType;
+  use buttplug_server_device_config::{BluetoothLESpecifier, load_protocol_configs};
+  use futures::future::BoxFuture;
+  use std::collections::HashMap;
+  use tokio::sync::broadcast;
+
+  struct StubHardware {
+    event_sender: broadcast::Sender<HardwareEvent>,
+  }
+
+  impl StubHardware {
+    fn new() -> Self {
+      let (event_sender, _) = broadcast::channel(1);
+      Self { event_sender }
+    }
+  }
+
+  impl HardwareInternal for StubHardware {
+    fn disconnect(&self) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+      async { Ok(()) }.boxed()
+    }
+
+    fn event_stream(&self) -> broadcast::Receiver<HardwareEvent> {
+      self.event_sender.subscribe()
+    }
+
+    fn read_value(
+      &self,
+      msg: &HardwareReadCmd,
+    ) -> BoxFuture<'static, Result<HardwareReading, ButtplugDeviceError>> {
+      let endpoint = msg.endpoint();
+      async move { Ok(HardwareReading::new(endpoint, &[])) }.boxed()
+    }
+
+    fn write_value(
+      &self,
+      _msg: &HardwareWriteCmd,
+    ) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+      async { Ok(()) }.boxed()
+    }
+
+    fn subscribe(
+      &self,
+      _msg: &HardwareSubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+      async { Ok(()) }.boxed()
+    }
+
+    fn unsubscribe(
+      &self,
+      _msg: &HardwareUnsubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+      async { Ok(()) }.boxed()
+    }
+  }
+
+  #[tokio::test]
+  async fn identify_normalizes_dj24s_and_resolves_auxfun_config() {
+    let dcm = load_protocol_configs(&None, &None, false)
+      .unwrap()
+      .finish()
+      .unwrap();
+    let spec = ProtocolCommunicationSpecifier::BluetoothLE(BluetoothLESpecifier::new_from_device(
+      "DJ24S_4058",
+      &HashMap::new(),
+      &[],
+    ));
+
+    let dj24s_hw = Arc::new(Hardware::new(
+      "DJ24S_4058",
+      "F7:A9:67:F1:40:58",
+      &[Endpoint::Tx, Endpoint::Rx],
+      &None,
+      false,
+      Box::new(StubHardware::new()),
+    ));
+    let (dj24s_id, _) = FredorchRotaryIdentifier::default()
+      .identify(dj24s_hw, spec.clone())
+      .await
+      .unwrap();
+    assert_eq!(dj24s_id.identifier().as_deref(), Some("DJ24S"));
+
+    let dj24s_def = dcm.device_definition(&dj24s_id).unwrap();
+    assert_eq!(dj24s_def.name(), "Auxfun Mid Sex Machine");
+    let dj24s_osc = dj24s_def
+      .features()
+      .get(&0)
+      .unwrap()
+      .get_output(OutputType::Oscillate)
+      .unwrap();
+    assert_eq!(
+      dj24s_osc
+        .as_value_properties()
+        .unwrap()
+        .value
+        .step_limit()
+        .end(),
+      17
+    );
+
+    let m1_hw = Arc::new(Hardware::new(
+      "M1_1234",
+      "00:11:22:33:44:55",
+      &[Endpoint::Tx, Endpoint::Rx],
+      &None,
+      false,
+      Box::new(StubHardware::new()),
+    ));
+    let (m1_id, _) = FredorchRotaryIdentifier::default()
+      .identify(m1_hw, spec)
+      .await
+      .unwrap();
+    assert_eq!(m1_id.identifier().as_deref(), Some("M1_1234"));
+
+    let m1_def = dcm.device_definition(&m1_id).unwrap();
+    assert_eq!(m1_def.name(), "Fredorch Rotary Device");
+    let m1_osc = m1_def
+      .features()
+      .get(&0)
+      .unwrap()
+      .get_output(OutputType::Oscillate)
+      .unwrap();
+    assert_eq!(
+      m1_osc
+        .as_value_properties()
+        .unwrap()
+        .value
+        .step_limit()
+        .end(),
+      20
+    );
   }
 }

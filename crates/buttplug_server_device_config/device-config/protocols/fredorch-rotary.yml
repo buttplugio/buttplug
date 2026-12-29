@@ -11,10 +11,25 @@ defaults:
         - 20
     index: 0
   id: 86b9ab9e-8507-4abf-b6af-8ecd01a94476
+configurations:
+- identifier:
+  - DJ24S
+  name: Auxfun Mid Sex Machine
+  features:
+  - description: Fucking Machine Oscillation Speed
+    id: 1dbf8c29-f800-4fe0-b107-38b4bbada795
+    output:
+      oscillate:
+        value:
+        - 0
+        - 17
+    index: 0
+  id: 68059814-d0a4-4ff0-85ce-ecc780c13b62
 communication:
 - btle:
     names:
     - M1_*
+    - DJ24S_*
     services:
       0000ae10-0000-1000-8000-00805f9b34fb:
         tx: 0000ae01-0000-1000-8000-00805f9b34fb
