@@ -28,6 +28,8 @@ pub struct EngineOptions {
   #[getset(get_copy = "pub")]
   max_ping_time: u32,
   #[getset(get_copy = "pub")]
+  handshake_timeout_ms: u32,
+  #[getset(get_copy = "pub")]
   use_bluetooth_le: bool,
   #[getset(get_copy = "pub")]
   use_serial_port: bool,
@@ -76,6 +78,7 @@ pub struct EngineOptionsExternal {
   pub frontend_websocket_port: Option<u16>,
   pub frontend_in_process_channel: bool,
   pub max_ping_time: u32,
+  pub handshake_timeout_ms: u32,
   pub use_bluetooth_le: bool,
   pub use_serial_port: bool,
   pub use_lovense_dongle_serial: bool,
@@ -108,6 +111,7 @@ impl From<EngineOptionsExternal> for EngineOptions {
       frontend_websocket_port: other.frontend_websocket_port,
       frontend_in_process_channel: other.frontend_in_process_channel,
       max_ping_time: other.max_ping_time,
+      handshake_timeout_ms: other.handshake_timeout_ms,
       use_bluetooth_le: other.use_bluetooth_le,
       use_serial_port: other.use_serial_port,
       use_lovense_dongle_serial: other.use_lovense_dongle_serial,
@@ -241,6 +245,11 @@ impl EngineOptionsBuilder {
 
   pub fn max_ping_time(&mut self, value: u32) -> &mut Self {
     self.options.max_ping_time = value;
+    self
+  }
+
+  pub fn handshake_timeout_ms(&mut self, value: u32) -> &mut Self {
+    self.options.handshake_timeout_ms = value;
     self
   }
 

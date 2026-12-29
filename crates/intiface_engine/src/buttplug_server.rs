@@ -141,7 +141,10 @@ pub async fn reset_buttplug_server(
     .max_ping_time(options.max_ping_time())
     .finish()
   {
-    Ok(server) => Ok(ButtplugRemoteServer::new(server, &Some(sender.clone()))),
+    Ok(server) => Ok(
+      ButtplugRemoteServer::new(server, &Some(sender.clone()))
+        .with_handshake_timeout_ms(options.handshake_timeout_ms()),
+    ),
     Err(e) => {
       error!("Error starting server: {:?}", e);
       Err(IntifaceEngineError::ButtplugServerError(e))

@@ -78,6 +78,10 @@ pub async fn frontend_server_event_loop(
       maybe_event = receiver.next() => {
         match maybe_event {
           Some(event) => match event {
+            ButtplugRemoteServerEvent::ClientConnecting => {
+              info!("Client connecting (awaiting handshake).");
+              frontend.send(EngineMessage::ClientConnecting {}).await;
+            }
             ButtplugRemoteServerEvent::ClientConnected(client_name) => {
               info!("Client connected: {}", client_name);
               frontend.send(EngineMessage::ClientConnected{client_name}).await;

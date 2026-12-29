@@ -266,7 +266,8 @@ impl IntifaceEngine {
       return Ok(());
     }
 
-    let mut server = ButtplugRemoteServer::new(server, &None);
+    let mut server = ButtplugRemoteServer::new(server, &None)
+      .with_handshake_timeout_ms(options.handshake_timeout_ms());
 
     if let Some(config_path) = options.user_device_config_path() {
       let stream = server.event_stream();

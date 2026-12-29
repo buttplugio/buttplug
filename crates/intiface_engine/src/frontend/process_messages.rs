@@ -38,6 +38,7 @@ pub enum EngineMessage {
     txt_records: Option<Vec<String>>,
   },
   EngineStopped {},
+  ClientConnecting {},
   ClientConnected {
     client_name: String,
   },
@@ -149,5 +150,15 @@ mod test {
         txt_records: None,
       }
     ));
+  }
+
+  #[test]
+  fn client_connecting_serializes_as_empty_object() {
+    let message = EngineMessage::ClientConnecting {};
+
+    assert_eq!(
+      serde_json::to_value(message).unwrap(),
+      json!({"ClientConnecting": {}}),
+    );
   }
 }

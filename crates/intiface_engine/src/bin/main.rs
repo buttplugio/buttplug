@@ -91,6 +91,12 @@ pub struct IntifaceCLIArguments {
   #[getset(get_copy = "pub")]
   max_ping_time: u32,
 
+  /// handshake timeout for waiting on RequestServerInfo (in milliseconds; 0 disables)
+  #[argh(option)]
+  #[argh(default = "0")]
+  #[getset(get_copy = "pub")]
+  handshake_timeout_ms: u32,
+
   /// set log level for output
   #[allow(dead_code)]
   #[argh(option)]
@@ -246,6 +252,7 @@ impl TryFrom<IntifaceCLIArguments> for EngineOptions {
       .use_lovense_connect(args.use_lovense_connect())
       .use_device_websocket_server(args.use_device_websocket_server())
       .max_ping_time(args.max_ping_time())
+      .handshake_timeout_ms(args.handshake_timeout_ms())
       .server_name(args.server_name())
       .broadcast_server_mdns(args.broadcast_server_mdns());
 

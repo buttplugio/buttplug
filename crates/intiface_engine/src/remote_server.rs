@@ -19,7 +19,7 @@ use dashmap::DashSet;
 use futures::{FutureExt, Stream, StreamExt, future::Future, pin_mut, select};
 use getset::Getters;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 use thiserror::Error;
 use tokio::sync::{
   Notify,
@@ -30,6 +30,7 @@ use tokio::sync::{
 // Clone derived here to satisfy tokio broadcast requirements.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum ButtplugRemoteServerEvent {
+  ClientConnecting,
   ClientConnected(String),
   ClientDisconnected,
   DeviceAdded {
@@ -64,6 +65,7 @@ pub struct ButtplugRemoteServer {
   #[getset(get = "pub")]
   event_sender: broadcast::Sender<ButtplugRemoteServerEvent>,
   disconnect_notifier: Arc<Notify>,
+  handshake_timeout_ms: u32,
 }
 
 async fn run_device_event_stream(
@@ -130,18 +132,54 @@ async fn run_server<ConnectorType>(
   connector: ConnectorType,
   mut connector_receiver: mpsc::Receiver<ButtplugClientMessageVariant>,
   disconnect_notifier: Arc<Notify>,
+  handshake_timeout_ms: u32,
 ) where
   ConnectorType:
     ButtplugConnector<ButtplugServerMessageVariant, ButtplugClientMessageVariant> + 'static,
 {
   info!("Starting remote server loop");
+  if remote_event_sender.receiver_count() > 0
+    && remote_event_sender
+      .send(ButtplugRemoteServerEvent::ClientConnecting)
+      .is_err()
+  {
+    warn!("Cannot update remote about client connecting");
+  }
   let shared_connector = Arc::new(connector);
   let server_receiver = server.server_version_event_stream();
   let client_version_receiver = server.event_stream();
+  let handshake_timer = async move {
+    if handshake_timeout_ms > 0 {
+      tokio::time::sleep(Duration::from_millis(handshake_timeout_ms.into())).await;
+    } else {
+      std::future::pending::<()>().await;
+    }
+  }
+  .fuse();
   pin_mut!(server_receiver);
   pin_mut!(client_version_receiver);
+  pin_mut!(handshake_timer);
   loop {
     select! {
+      _ = handshake_timer => {
+        if !server.connected() {
+          warn!(
+            "Client did not complete RequestServerInfo handshake within {}ms, disconnecting.",
+            handshake_timeout_ms
+          );
+          if let Err(err) = shared_connector.disconnect().await {
+            warn!("Error disconnecting connector after handshake timeout: {:?}", err);
+          }
+          if remote_event_sender.receiver_count() > 0
+            && remote_event_sender
+              .send(ButtplugRemoteServerEvent::ClientDisconnected)
+              .is_err()
+          {
+            warn!("Cannot update remote about client disconnection");
+          }
+          break;
+        }
+      },
       connector_msg = connector_receiver.recv().fuse() => match connector_msg {
         None => {
           info!("Connector disconnected, exiting loop.");
@@ -299,7 +337,13 @@ impl ButtplugRemoteServer {
       event_sender,
       server,
       disconnect_notifier: Arc::new(Notify::new()),
+      handshake_timeout_ms: 0,
     }
+  }
+
+  pub fn with_handshake_timeout_ms(mut self, handshake_timeout_ms: u32) -> Self {
+    self.handshake_timeout_ms = handshake_timeout_ms;
+    self
   }
 
   pub fn event_stream(&self) -> impl Stream<Item = ButtplugRemoteServerEvent> + use<> {
@@ -317,6 +361,7 @@ impl ButtplugRemoteServer {
     let server = self.server.clone();
     let event_sender = self.event_sender.clone();
     let disconnect_notifier = self.disconnect_notifier.clone();
+    let handshake_timeout_ms = self.handshake_timeout_ms;
     async move {
       let (connector_sender, connector_receiver) = mpsc::channel(256);
       // Due to the connect method requiring a mutable connector, we must connect before starting up
@@ -332,6 +377,7 @@ impl ButtplugRemoteServer {
         connector,
         connector_receiver,
         disconnect_notifier,
+        handshake_timeout_ms,
       )
       .await;
       Ok(())
@@ -352,5 +398,143 @@ impl ButtplugRemoteServer {
 impl Drop for ButtplugRemoteServer {
   fn drop(&mut self) {
     self.disconnect_notifier.notify_waiters();
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use buttplug_core::{
+    connector::ButtplugConnectorResultFuture,
+    message::{ButtplugClientMessageV4, ButtplugMessageSpecVersion, RequestServerInfoV4},
+  };
+  use futures::future;
+  use std::sync::atomic::{AtomicBool, Ordering};
+
+  struct MockServerConnector {
+    incoming_tx_holder: Arc<tokio::sync::Mutex<Option<mpsc::Sender<ButtplugClientMessageVariant>>>>,
+    disconnected: Arc<AtomicBool>,
+  }
+
+  impl MockServerConnector {
+    fn new() -> (
+      Self,
+      Arc<tokio::sync::Mutex<Option<mpsc::Sender<ButtplugClientMessageVariant>>>>,
+      Arc<AtomicBool>,
+    ) {
+      let incoming_tx_holder = Arc::new(tokio::sync::Mutex::new(None));
+      let disconnected = Arc::new(AtomicBool::new(false));
+      (
+        Self {
+          incoming_tx_holder: incoming_tx_holder.clone(),
+          disconnected: disconnected.clone(),
+        },
+        incoming_tx_holder,
+        disconnected,
+      )
+    }
+  }
+
+  impl ButtplugConnector<ButtplugServerMessageVariant, ButtplugClientMessageVariant>
+    for MockServerConnector
+  {
+    fn connect(
+      &mut self,
+      message_sender: mpsc::Sender<ButtplugClientMessageVariant>,
+    ) -> ButtplugConnectorResultFuture {
+      let holder = self.incoming_tx_holder.clone();
+      async move {
+        *holder.lock().await = Some(message_sender);
+        Ok(())
+      }
+      .boxed()
+    }
+
+    fn disconnect(&self) -> ButtplugConnectorResultFuture {
+      self.disconnected.store(true, Ordering::SeqCst);
+      let holder = self.incoming_tx_holder.clone();
+      async move {
+        *holder.lock().await = None;
+        Ok(())
+      }
+      .boxed()
+    }
+
+    fn send(&self, _msg: ButtplugServerMessageVariant) -> ButtplugConnectorResultFuture {
+      future::ready(Ok(())).boxed()
+    }
+  }
+
+  #[tokio::test]
+  async fn emits_client_connecting_and_disconnects_on_handshake_timeout() {
+    let remote_server = ButtplugRemoteServer::default().with_handshake_timeout_ms(50);
+    let mut events = Box::pin(remote_server.event_stream());
+    let (connector, _incoming_tx, disconnected) = MockServerConnector::new();
+
+    let run_task = tokio::spawn(remote_server.start(connector));
+
+    let first = tokio::time::timeout(Duration::from_secs(1), events.next())
+      .await
+      .expect("timed out waiting for ClientConnecting")
+      .expect("event stream ended");
+    assert!(matches!(first, ButtplugRemoteServerEvent::ClientConnecting));
+
+    let second = tokio::time::timeout(Duration::from_secs(1), events.next())
+      .await
+      .expect("timed out waiting for ClientDisconnected")
+      .expect("event stream ended");
+    assert!(matches!(
+      second,
+      ButtplugRemoteServerEvent::ClientDisconnected
+    ));
+    assert!(disconnected.load(Ordering::SeqCst));
+    run_task.await.unwrap().unwrap();
+  }
+
+  #[tokio::test]
+  async fn completes_handshake_before_timeout_without_disconnecting() {
+    let remote_server = Arc::new(ButtplugRemoteServer::default().with_handshake_timeout_ms(100));
+    let mut events = Box::pin(remote_server.event_stream());
+    let (connector, incoming_tx, disconnected) = MockServerConnector::new();
+
+    let server_clone = remote_server.clone();
+    let run_task = tokio::spawn(async move { server_clone.start(connector).await });
+
+    let first = tokio::time::timeout(Duration::from_secs(1), events.next())
+      .await
+      .expect("timed out waiting for ClientConnecting")
+      .expect("event stream ended");
+    assert!(matches!(first, ButtplugRemoteServerEvent::ClientConnecting));
+
+    let tx = incoming_tx
+      .lock()
+      .await
+      .clone()
+      .expect("connector connected");
+    tx.send(ButtplugClientMessageVariant::V4(
+      ButtplugClientMessageV4::RequestServerInfo(RequestServerInfoV4::new(
+        "Test Client",
+        ButtplugMessageSpecVersion::Version4,
+        0,
+      )),
+    ))
+    .await
+    .unwrap();
+
+    let second = tokio::time::timeout(Duration::from_secs(1), events.next())
+      .await
+      .expect("timed out waiting for ClientConnected")
+      .expect("event stream ended");
+    assert!(matches!(
+      second,
+      ButtplugRemoteServerEvent::ClientConnected(ref name) if name == "Test Client"
+    ));
+
+    // Wait past the 100ms handshake timeout to confirm the server stays connected.
+    tokio::time::sleep(Duration::from_millis(160)).await;
+    assert!(!disconnected.load(Ordering::SeqCst));
+
+    remote_server.disconnect().await.unwrap();
+    run_task.await.unwrap().unwrap();
   }
 }
