@@ -44,10 +44,12 @@ use tokio::{
     broadcast,
     mpsc::{Receiver, Sender, channel},
   },
-  time::sleep,
+  time::{Instant, MissedTickBehavior, interval_at},
 };
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Message, frame::coding::CloseCode};
 use tokio_util::sync::CancellationToken;
+
+const WEBSOCKET_PING_INTERVAL: Duration = Duration::from_millis(10000);
 
 async fn run_connection_loop(
   address: &str,
@@ -55,6 +57,7 @@ async fn run_connection_loop(
   ws_stream: tokio_tungstenite::WebSocketStream<TcpStream>,
   mut request_receiver: Receiver<Vec<u8>>,
   response_sender: broadcast::Sender<Vec<u8>>,
+  ping_interval_duration: Duration,
 ) {
   info!("Starting websocket server connection event loop.");
 
@@ -62,10 +65,15 @@ async fn run_connection_loop(
 
   // Start pong count at 1, so we'll clear it after sending our first ping.
   let mut pong_count = 1u32;
+  let mut ping_interval = interval_at(
+    Instant::now() + ping_interval_duration,
+    ping_interval_duration,
+  );
+  ping_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
   loop {
     select! {
-      _ = sleep(Duration::from_millis(10000)) => {
+      _ = ping_interval.tick() => {
         if pong_count == 0 {
           error!("No pongs received, considering connection closed.");
           break;
@@ -145,6 +153,7 @@ async fn run_connection_loop(
     }
   }
 
+  let _ = event_sender.send(HardwareEvent::Disconnected(address.to_owned()));
   let _ = websocket_server_sender
     .send(Message::Close(Some(CloseFrame {
       code: CloseCode::Normal,
@@ -190,6 +199,7 @@ impl WebsocketServerHardwareConnector {
         ws_stream,
         outgoing_receiver,
         incoming_broadcaster_clone,
+        WEBSOCKET_PING_INTERVAL,
       )
       .await;
     });
@@ -367,5 +377,72 @@ impl HardwareInternal for WebsocketServerHardware {
       )))
       .boxed()
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::run_connection_loop;
+  use buttplug_server::device::hardware::HardwareEvent;
+  use std::time::Duration;
+  use tokio::{
+    net::TcpListener,
+    sync::{broadcast, mpsc},
+  };
+  use tokio_tungstenite::connect_async;
+
+  #[tokio::test]
+  async fn ping_timeout_emits_disconnected_under_continuous_outgoing_traffic() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+
+    let client_task = tokio::spawn(async move {
+      let (_ws, _) = connect_async(format!("ws://127.0.0.1:{port}"))
+        .await
+        .unwrap();
+      // Hold the socket open without reading or responding to pings.
+      tokio::time::sleep(Duration::from_secs(5)).await;
+    });
+
+    let (stream, _) = listener.accept().await.unwrap();
+    let ws_stream = tokio_tungstenite::accept_async(stream).await.unwrap();
+
+    let (outgoing_sender, outgoing_receiver) = mpsc::channel::<Vec<u8>>(16);
+    let (response_sender, _response_receiver) = broadcast::channel::<Vec<u8>>(16);
+    let (event_sender, mut event_receiver) = broadcast::channel::<HardwareEvent>(4);
+
+    let loop_task = tokio::spawn(async move {
+      run_connection_loop(
+        "ws-test-device",
+        event_sender,
+        ws_stream,
+        outgoing_receiver,
+        response_sender,
+        Duration::from_millis(50),
+      )
+      .await;
+    });
+
+    let traffic_task = tokio::spawn(async move {
+      for _ in 0..30 {
+        if outgoing_sender.send(vec![0x01, 0x02]).await.is_err() {
+          break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+      }
+    });
+
+    let event = tokio::time::timeout(Duration::from_secs(2), event_receiver.recv())
+      .await
+      .expect("ping timeout did not emit HardwareEvent::Disconnected")
+      .expect("event channel closed");
+    match event {
+      HardwareEvent::Disconnected(addr) => assert_eq!(addr, "ws-test-device"),
+      other => panic!("Expected HardwareEvent::Disconnected, got: {other:?}"),
+    }
+
+    loop_task.await.unwrap();
+    traffic_task.abort();
+    client_task.abort();
   }
 }

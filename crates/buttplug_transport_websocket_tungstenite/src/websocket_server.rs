@@ -26,7 +26,7 @@ use tokio::{
     Notify,
     mpsc::{Receiver, Sender},
   },
-  time::sleep,
+  time::{Instant, MissedTickBehavior, interval_at},
 };
 
 #[derive(Clone)]
@@ -118,11 +118,14 @@ fn format_close_message(frame: Option<CloseFrame>, default: &str) -> String {
   }
 }
 
+const WEBSOCKET_PING_INTERVAL: Duration = Duration::from_millis(10000);
+
 async fn run_connection_loop(
   ws_stream: tokio_tungstenite::WebSocketStream<TcpStream>,
   mut request_receiver: Receiver<ButtplugSerializedMessage>,
   response_sender: Sender<ButtplugTransportIncomingMessage>,
   disconnect_notifier: Arc<Notify>,
+  ping_interval_duration: Duration,
 ) {
   info!("Starting websocket server connection event loop.");
 
@@ -130,6 +133,11 @@ async fn run_connection_loop(
 
   // Start pong count at 1, so we'll clear it after sending our first ping.
   let mut pong_count = 1u32;
+  let mut ping_interval = interval_at(
+    Instant::now() + ping_interval_duration,
+    ping_interval_duration,
+  );
+  ping_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
   loop {
     select! {
       _ = disconnect_notifier.notified().fuse() => {
@@ -142,9 +150,14 @@ async fn run_connection_loop(
         .await;
         return;
       },
-      _ = sleep(Duration::from_millis(10000)).fuse() => {
+      _ = ping_interval.tick().fuse() => {
         if pong_count == 0 {
           warn!("No pongs received, considering connection closed.");
+          let _ = response_sender
+            .send(ButtplugTransportIncomingMessage::Close(
+              "Websocket ping timeout".to_owned(),
+            ))
+            .await;
           return;
         }
         pong_count = 0;
@@ -153,6 +166,11 @@ async fn run_connection_loop(
           .await
           .is_err() {
           warn!("Cannot send ping to client, considering connection closed.");
+          let _ = response_sender
+            .send(ButtplugTransportIncomingMessage::Close(
+              "Websocket ping failed".to_owned(),
+            ))
+            .await;
           return;
         }
       },
@@ -328,6 +346,7 @@ impl ButtplugConnectorTransport for ButtplugWebsocketServerTransport {
               outgoing_receiver,
               response_sender_clone,
               disconnect_notifier_clone,
+              WEBSOCKET_PING_INTERVAL,
             )
             .await;
           }
@@ -595,5 +614,68 @@ mod test {
       }
       other => panic!("Expected echoed Close frame, got: {other:?}"),
     }
+  }
+
+  #[tokio::test]
+  async fn ping_timeout_fires_under_continuous_outgoing_traffic() {
+    use super::run_connection_loop;
+    use std::time::Duration;
+    use tokio::sync::Notify;
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+
+    let client_task = tokio::spawn(async move {
+      let (_ws, _) = connect_async(format!("ws://127.0.0.1:{port}"))
+        .await
+        .unwrap();
+      // Hold the socket open without reading or responding to pings.
+      tokio::time::sleep(Duration::from_secs(5)).await;
+    });
+
+    let (stream, _) = listener.accept().await.unwrap();
+    let ws_stream = tokio_tungstenite::accept_async(stream).await.unwrap();
+
+    let (outgoing_sender, outgoing_receiver) = mpsc::channel::<ButtplugSerializedMessage>(16);
+    let (incoming_sender, mut incoming_receiver) =
+      mpsc::channel::<ButtplugTransportIncomingMessage>(4);
+    let disconnect_notifier = Arc::new(Notify::new());
+
+    let loop_task = tokio::spawn(run_connection_loop(
+      ws_stream,
+      outgoing_receiver,
+      incoming_sender,
+      disconnect_notifier,
+      Duration::from_millis(50),
+    ));
+
+    // Continuously send outgoing traffic faster than the ping interval.
+    let traffic_task = tokio::spawn(async move {
+      for _ in 0..30 {
+        if outgoing_sender
+          .send(ButtplugSerializedMessage::Text("{}".to_owned()))
+          .await
+          .is_err()
+        {
+          break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+      }
+    });
+
+    let incoming = tokio::time::timeout(Duration::from_secs(2), incoming_receiver.recv())
+      .await
+      .expect("ping timeout did not fire under continuous outgoing traffic")
+      .expect("incoming channel closed without Close message");
+    match incoming {
+      ButtplugTransportIncomingMessage::Close(msg) => {
+        assert!(msg.contains("ping timeout"), "unexpected message: {msg}");
+      }
+      other => panic!("Expected Close message on ping timeout, got: {other:?}"),
+    }
+
+    loop_task.await.unwrap();
+    traffic_task.abort();
+    client_task.abort();
   }
 }
