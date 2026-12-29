@@ -21,6 +21,7 @@ pub use user::{
 use base::BaseConfigFile;
 
 use crate::device_config_file::{
+  device::ConfigBaseDeviceDefinition,
   protocol::ProtocolDefinition,
   user::{UserConfigDefinition, UserConfigFile, UserDeviceConfigPair},
 };
@@ -38,7 +39,7 @@ use buttplug_core::{
 use dashmap::DashMap;
 use getset::CopyGetters;
 use serde::{Deserialize, Serialize};
-use std::{fmt::Display, sync::Arc};
+use std::{collections::HashMap, fmt::Display, sync::Arc};
 
 pub static DEVICE_CONFIGURATION_JSON: &str =
   include_str!("../../build-config/buttplug-device-config-v5.json");
@@ -103,7 +104,13 @@ where
 fn load_main_config(
   main_config_str: &Option<String>,
   skip_version_check: bool,
-) -> Result<DeviceConfigurationManagerBuilder, ButtplugDeviceError> {
+) -> Result<
+  (
+    DeviceConfigurationManagerBuilder,
+    HashMap<String, ConfigBaseDeviceDefinition>,
+  ),
+  ButtplugDeviceError,
+> {
   if main_config_str.is_some() {
     info!("Loading from custom base device configuration...")
   } else {
@@ -120,6 +127,7 @@ fn load_main_config(
   info!("Loaded config version {:?}", main_config.version());
 
   let mut dcm_builder = DeviceConfigurationManagerBuilder::default();
+  let mut protocol_defaults = HashMap::new();
 
   for (protocol_name, protocol_def) in main_config.protocols().clone().unwrap_or_default() {
     if let Some(specifiers) = protocol_def.communication() {
@@ -129,6 +137,7 @@ fn load_main_config(
     let mut default = None;
     if let Some(features) = protocol_def.defaults() {
       default = Some(features.clone());
+      protocol_defaults.insert(protocol_name.clone(), features.clone());
       dcm_builder.base_device_definition(
         &BaseDeviceIdentifier::new_default(&protocol_name),
         Arc::new(ServerDeviceDefinition::from(features.clone())),
@@ -147,12 +156,13 @@ fn load_main_config(
     }
   }
 
-  Ok(dcm_builder)
+  Ok((dcm_builder, protocol_defaults))
 }
 
 fn load_user_config(
   user_config_str: &str,
   skip_version_check: bool,
+  protocol_defaults: &HashMap<String, ConfigBaseDeviceDefinition>,
   dcm_builder: &mut DeviceConfigurationManagerBuilder,
 ) -> Result<(), ButtplugDeviceError> {
   info!("Loading user configuration from string.");
@@ -174,14 +184,16 @@ fn load_user_config(
       dcm_builder.user_communication_specifier(&protocol_name, specifiers);
     }
 
-    // Defaults aren't valid in user config files. All we can do is create new configurations with
-    // valid identifiers.
-
+    // User config files cannot declare their own protocol-level defaults, but user-defined
+    // device configurations still inherit unset fields from the base protocol's defaults.
+    let default = protocol_defaults.get(&protocol_name);
     for config in protocol_def.configurations() {
       if let Some(idents) = config.identifier() {
+        let definition: Arc<ServerDeviceDefinition> =
+          Arc::new(config.clone().with_defaults(default).into());
         for config_ident in idents {
           let ident = BaseDeviceIdentifier::new_with_identifier(&protocol_name, config_ident);
-          dcm_builder.base_device_definition(&ident, Arc::new(config.clone().into()));
+          dcm_builder.base_device_definition(&ident, definition.clone());
         }
       }
     }
@@ -202,16 +214,28 @@ fn load_user_config(
       .iter()
       .find(|x| x.1.id() == user_device_config_pair.config().base_id())
     {
-      if let Ok(loaded_user_config) = user_device_config_pair
+      match user_device_config_pair
         .config()
         .build_from_base_definition(base_config.1)
-        && let Err(e) = dcm_builder
-          .user_device_definition(user_device_config_pair.identifier(), &loaded_user_config)
       {
-        error!(
-          "Device definition not valid, skipping:\n{:?}\n{:?}",
-          e, user_config
-        )
+        Ok(loaded_user_config) => {
+          if let Err(e) = dcm_builder
+            .user_device_definition(user_device_config_pair.identifier(), &loaded_user_config)
+          {
+            error!(
+              "Device definition for {:?} not valid, skipping: {:?}",
+              user_device_config_pair.identifier(),
+              e
+            );
+          }
+        }
+        Err(e) => {
+          error!(
+            "User device configuration for {:?} does not match base definition, skipping and falling back to base config: {:?}",
+            user_device_config_pair.identifier(),
+            e
+          );
+        }
       }
     } else {
       error!(
@@ -233,10 +257,15 @@ pub fn load_protocol_configs(
   user_config_str: &Option<String>,
   skip_version_check: bool,
 ) -> Result<DeviceConfigurationManagerBuilder, ButtplugDeviceError> {
-  let mut dcm_builder = load_main_config(main_config_str, skip_version_check)?;
+  let (mut dcm_builder, protocol_defaults) = load_main_config(main_config_str, skip_version_check)?;
 
   if let Some(config_str) = user_config_str {
-    load_user_config(config_str, skip_version_check, &mut dcm_builder)?;
+    load_user_config(
+      config_str,
+      skip_version_check,
+      &protocol_defaults,
+      &mut dcm_builder,
+    )?;
   } else {
     info!("No user configuration provided.");
   }
@@ -322,5 +351,122 @@ mod test {
     });
 
     load_protocol_config_from_json::<BaseConfigFile>(&config.to_string(), true).unwrap();
+  }
+
+  #[test]
+  fn test_user_protocol_configuration_inherits_base_defaults() {
+    use super::{BaseDeviceIdentifier, get_internal_config_version, load_protocol_configs};
+    use uuid::Uuid;
+
+    let version = get_internal_config_version();
+    let custom_id = Uuid::new_v4();
+    let user_config = json!({
+      "version": { "major": version.major(), "minor": version.minor() },
+      "user_configs": {
+        "protocols": {
+          "lovense": {
+            "configurations": [
+              {
+                "identifier": ["CustomLovenseTest"],
+                "name": "Custom Lovense Inheriting Defaults",
+                "id": custom_id
+              }
+            ]
+          }
+        }
+      }
+    });
+
+    let dcm = load_protocol_configs(&None, &Some(user_config.to_string()), false)
+      .unwrap()
+      .finish()
+      .unwrap();
+
+    let default_def = dcm
+      .base_device_definitions()
+      .get(&BaseDeviceIdentifier::new_default("lovense"))
+      .expect("lovense default exists");
+    let custom_def = dcm
+      .base_device_definitions()
+      .get(&BaseDeviceIdentifier::new_with_identifier(
+        "lovense",
+        "CustomLovenseTest",
+      ))
+      .expect("custom user configuration exists");
+
+    assert!(!default_def.features().is_empty());
+    assert_eq!(custom_def.features().len(), default_def.features().len());
+    assert_eq!(custom_def.name(), "Custom Lovense Inheriting Defaults");
+  }
+
+  #[test]
+  fn test_user_device_config_with_extra_output_is_skipped_without_failing_load() {
+    use super::{BaseDeviceIdentifier, get_internal_config_version, load_protocol_configs};
+    use crate::UserDeviceIdentifier;
+    use uuid::Uuid;
+
+    let base_dcm = load_protocol_configs(&None, &None, false)
+      .unwrap()
+      .finish()
+      .unwrap();
+    let lovense_default = base_dcm
+      .base_device_definitions()
+      .get(&BaseDeviceIdentifier::new_default("lovense"))
+      .expect("lovense default exists");
+    let features: Vec<_> = lovense_default
+      .features()
+      .values()
+      .map(|f| {
+        if f.index() == 0 {
+          json!({
+            "id": Uuid::new_v4(),
+            "base_id": f.id(),
+            "output": {
+              "oscillate": { "value": [0, 10], "disabled": false }
+            }
+          })
+        } else {
+          json!({
+            "id": Uuid::new_v4(),
+            "base_id": f.id()
+          })
+        }
+      })
+      .collect();
+
+    let version = get_internal_config_version();
+    let user_ident =
+      UserDeviceIdentifier::new("AA:BB:CC:DD:EE:FF", "lovense", &Some("default".to_owned()));
+    let user_config = json!({
+      "version": { "major": version.major(), "minor": version.minor() },
+      "user_configs": {
+        "devices": [
+          {
+            "identifier": user_ident,
+            "config": {
+              "id": Uuid::new_v4(),
+              "base_id": lovense_default.id(),
+              "features": features,
+              "user_config": {
+                "display_name": "Should Be Skipped",
+                "allow": false,
+                "deny": false,
+                "index": 0
+              }
+            }
+          }
+        ]
+      }
+    });
+
+    let dcm = load_protocol_configs(&None, &Some(user_config.to_string()), false)
+      .unwrap()
+      .finish()
+      .unwrap();
+
+    assert!(
+      !dcm.user_device_definitions().contains_key(&user_ident),
+      "mismatched user device config should be skipped so device falls back to base config"
+    );
   }
 }

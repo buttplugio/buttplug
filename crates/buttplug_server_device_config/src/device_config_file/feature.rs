@@ -290,6 +290,18 @@ impl ConfigUserDeviceFeature {
     &self,
     base_feature: &ServerDeviceFeature,
   ) -> Result<ServerDeviceFeature, ButtplugDeviceConfigError> {
+    for user_out in self.output.iter() {
+      let key = user_out.variant_key();
+      if base_feature.output.find_by_key(&key).is_none() {
+        return Err(ButtplugDeviceConfigError::InvalidOutputTypeConversion(
+          format!(
+            "user output type {:?} does not exist on base feature {}",
+            key,
+            base_feature.id()
+          ),
+        ));
+      }
+    }
     let output: SmallVecEnumMap<ServerDeviceFeatureOutput, 1> = base_feature
       .output
       .iter()
@@ -325,5 +337,89 @@ impl TryFrom<&ServerDeviceFeature> for ConfigUserDeviceFeature {
         .ok_or(ButtplugDeviceConfigError::MissingBaseId)?,
       output: value.output.iter().map(Into::into).collect(),
     })
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn make_vibrate_base_feature() -> ServerDeviceFeature {
+    let mut outputs = SmallVecEnumMap::default();
+    outputs.push(ServerDeviceFeatureOutput::Vibrate(
+      ServerDeviceFeatureOutputValueProperties::new(
+        RangeWithLimit::new(RangeInclusive::new(0, 20)),
+        false,
+      ),
+    ));
+    ServerDeviceFeature::new(
+      0,
+      "Vibe".to_owned(),
+      Uuid::new_v4(),
+      None,
+      None,
+      outputs,
+      SmallVecEnumMap::default(),
+    )
+  }
+
+  #[test]
+  fn with_base_feature_rejects_output_missing_from_base() {
+    let base = make_vibrate_base_feature();
+    let mut user_outputs = SmallVecEnumMap::default();
+    user_outputs.push(UserDeviceFeatureOutput::Oscillate(
+      UserDeviceFeatureOutputValueProperties {
+        value: Some(RangeInclusive::new(0, 10)),
+        disabled: false,
+      },
+    ));
+    let user_feature = ConfigUserDeviceFeature {
+      id: Uuid::new_v4(),
+      base_id: base.id(),
+      output: user_outputs,
+    };
+
+    let err = user_feature.with_base_feature(&base).unwrap_err();
+    assert!(matches!(
+      err,
+      ButtplugDeviceConfigError::InvalidOutputTypeConversion(_)
+    ));
+  }
+
+  #[test]
+  fn with_base_feature_applies_matching_output_and_allows_empty_output() {
+    let base = make_vibrate_base_feature();
+
+    let empty_user = ConfigUserDeviceFeature {
+      id: Uuid::new_v4(),
+      base_id: base.id(),
+      output: SmallVecEnumMap::default(),
+    };
+    let merged_empty = empty_user.with_base_feature(&base).unwrap();
+    assert!(
+      merged_empty
+        .output
+        .find_by_key(&OutputType::Vibrate)
+        .is_some()
+    );
+
+    let mut user_outputs = SmallVecEnumMap::default();
+    user_outputs.push(UserDeviceFeatureOutput::Vibrate(
+      UserDeviceFeatureOutputValueProperties {
+        value: Some(RangeInclusive::new(0, 10)),
+        disabled: true,
+      },
+    ));
+    let custom_user = ConfigUserDeviceFeature {
+      id: Uuid::new_v4(),
+      base_id: base.id(),
+      output: user_outputs,
+    };
+    let merged_custom = custom_user.with_base_feature(&base).unwrap();
+    let vibe = merged_custom
+      .output
+      .find_by_key(&OutputType::Vibrate)
+      .expect("vibrate output present");
+    assert!(vibe.is_disabled());
   }
 }
