@@ -118,7 +118,7 @@ device_commands:
               0x0d, 0x9b, 0x79, 0x86, 0x37, 0x81, 0xc3, 0x0f,
             ]
             write_with_response: false
-  # --- Stop all -> Stop0; + Stop1; ---
+  # --- Stop all -> Stop0; + Light:off; (motor 1 already stopped) ---
   - !Messages
       device_index: 0
       messages:

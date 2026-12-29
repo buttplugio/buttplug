@@ -19,6 +19,7 @@ use async_trait::async_trait;
 use buttplug_core::{
   errors::ButtplugDeviceError,
   message::{InputReadingV4, InputTypeReading, InputValue},
+  util::async_manager,
 };
 use buttplug_server_device_config::{
   Endpoint,
@@ -28,13 +29,17 @@ use buttplug_server_device_config::{
 };
 use ecb::cipher::block_padding::Pkcs7;
 use ecb::cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyInit};
-use futures::{FutureExt, future::BoxFuture};
+use futures::{FutureExt, future::BoxFuture, select};
+use instant::Instant;
 use sha2::{Digest, Sha256};
-use std::sync::{
-  Arc,
-  atomic::{AtomicU8, Ordering},
+use std::{
+  sync::{
+    Arc,
+    atomic::{AtomicU8, Ordering},
+  },
+  time::Duration,
 };
-use tokio::time::{Duration, timeout};
+use tokio::sync::broadcast::error::RecvError;
 use uuid::{Uuid, uuid};
 
 type Aes128EcbEnc = ecb::Encryptor<Aes128>;
@@ -43,22 +48,19 @@ type Aes128EcbDec = ecb::Decryptor<Aes128>;
 const VIBESONLY_PROTOCOL_UUID: Uuid = uuid!("53300011-0050-4bd4-bbe5-a6920e4c5663");
 const VIBESONLY_KEY: [u8; 16] = *b"jdk#ekl%y8aloiei";
 const VIBESONLY_BATTERY_TIMEOUT: Duration = Duration::from_secs(2);
+const VIBESONLY_AUTH_TIMEOUT: Duration = Duration::from_secs(10);
+const VIBESONLY_AUTH_MAX_RETRIES: u8 = 3;
 
 generic_protocol_initializer_setup!(VibesOnly, "vibesonly");
 
 #[derive(Default)]
 pub struct VibesOnlyInitializer {}
 
-fn encrypt(command: &str) -> Vec<u8> {
+fn command(plaintext: &str) -> Vec<u8> {
   let enc = Aes128EcbEnc::new(&VIBESONLY_KEY.into());
-  let encrypted = enc.encrypt_padded_vec::<Pkcs7>(command.as_bytes());
-  let mut hex = String::with_capacity(encrypted.len() * 2);
-  for byte in encrypted {
-    hex.push_str(&format!("{:02x}", byte));
-  }
-
-  debug!("Encoded {} to {}", command, hex);
-  hex.into_bytes()
+  let encrypted = enc.encrypt_padded_vec::<Pkcs7>(plaintext.as_bytes());
+  debug!("Encoded {} to {:02x?}", plaintext, encrypted);
+  encrypted
 }
 
 /// Decrypt raw AES-ECB ciphertext bytes. RX notifications arrive as raw bytes.
@@ -75,16 +77,6 @@ fn decrypt(data: &[u8]) -> Result<String, ButtplugDeviceError> {
   })?;
   debug!("Decoded {} from {} raw bytes", plaintext, data.len());
   Ok(plaintext)
-}
-
-fn command(plaintext: &str) -> Vec<u8> {
-  let encrypted = encrypt(plaintext);
-  let hex_str = std::str::from_utf8(&encrypted).expect("encrypt output is valid UTF-8 hex");
-  let mut result = vec![0u8; hex_str.len() / 2];
-  for i in (0..hex_str.len()).step_by(2) {
-    result[i / 2] = u8::from_str_radix(&hex_str[i..i + 2], 16).expect("valid hex pair");
-  }
-  result
 }
 
 fn battery_command() -> Vec<u8> {
@@ -115,11 +107,24 @@ async fn wait_for_battery_response(
   event_receiver: &mut tokio::sync::broadcast::Receiver<HardwareEvent>,
   device_index: u32,
   feature_index: u32,
-  deadline: tokio::time::Instant,
+  deadline: Instant,
 ) -> Result<InputReadingV4, ButtplugDeviceError> {
   loop {
-    match tokio::time::timeout_at(deadline, event_receiver.recv()).await {
-      Ok(Ok(HardwareEvent::Notification(_, Endpoint::Rx, data))) => {
+    let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+      return Err(ButtplugDeviceError::DeviceCommunicationError(
+        "VibesOnly timed out while waiting for battery level".to_owned(),
+      ));
+    };
+    let recv = select! {
+      res = event_receiver.recv().fuse() => res,
+      _ = async_manager::sleep(remaining).fuse() => {
+        return Err(ButtplugDeviceError::DeviceCommunicationError(
+          "VibesOnly timed out while waiting for battery level".to_owned(),
+        ));
+      }
+    };
+    match recv {
+      Ok(HardwareEvent::Notification(_, Endpoint::Rx, data)) => {
         let decoded = decrypt(&data)?;
         if let Some(level) = is_battery_response(&decoded) {
           debug!("VibesOnly battery level: {}%", level);
@@ -133,21 +138,22 @@ async fn wait_for_battery_response(
           continue;
         }
       }
-      Ok(Ok(HardwareEvent::Notification(_, _, _))) => continue,
-      Ok(Ok(HardwareEvent::Disconnected(_))) => {
+      Ok(HardwareEvent::Notification(_, _, _)) => continue,
+      Ok(HardwareEvent::Disconnected(_)) => {
         return Err(ButtplugDeviceError::DeviceCommunicationError(
           "VibesOnly disconnected while waiting for battery level".to_owned(),
         ));
       }
-      Ok(Err(error)) => {
-        return Err(ButtplugDeviceError::DeviceCommunicationError(format!(
-          "VibesOnly event stream closed while waiting for battery level: {}",
-          error
-        )));
+      Err(RecvError::Lagged(skipped)) => {
+        warn!(
+          "VibesOnly lagged {} events while waiting for battery level",
+          skipped
+        );
+        continue;
       }
-      Err(_) => {
+      Err(RecvError::Closed) => {
         return Err(ButtplugDeviceError::DeviceCommunicationError(
-          "VibesOnly timed out while waiting for battery level".to_owned(),
+          "VibesOnly event stream closed while waiting for battery level".to_owned(),
         ));
       }
     }
@@ -170,7 +176,7 @@ impl ProtocolInitializer for VibesOnlyInitializer {
       ))
       .await?;
     info!("VibesOnly subscribed, waiting 200ms for CCCD to settle");
-    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    async_manager::sleep(Duration::from_millis(200)).await;
     info!("VibesOnly sending initial Auth");
 
     hardware
@@ -183,14 +189,16 @@ impl ProtocolInitializer for VibesOnlyInitializer {
       .await?;
     info!("VibesOnly initial Auth sent (write-without-response)");
 
-    // Max time spent in the full auth handshake (initial challenge + response).
-    const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
+    let mut retries: u8 = 0;
 
     loop {
       debug!("VibesOnly waiting for auth response...");
-      let recv = timeout(AUTH_TIMEOUT, event_receiver.recv()).await;
+      let recv = select! {
+        res = event_receiver.recv().fuse() => Some(res),
+        _ = async_manager::sleep(VIBESONLY_AUTH_TIMEOUT).fuse() => None,
+      };
       match recv {
-        Ok(Ok(HardwareEvent::Notification(_, Endpoint::Rx, data))) => {
+        Some(Ok(HardwareEvent::Notification(_, Endpoint::Rx, data))) => {
           debug!("VibesOnly raw RX: {:?} ({} bytes)", data, data.len());
           // RX notifications are raw AES ciphertext bytes (not hex-encoded).
           let decoded = decrypt(&data)?;
@@ -230,23 +238,33 @@ impl ProtocolInitializer for VibesOnlyInitializer {
             info!("VibesOnly no colon in response: {decoded}");
           }
         }
-        Ok(Ok(HardwareEvent::Notification(_, _, _))) => continue,
-        Ok(Ok(HardwareEvent::Disconnected(_))) => {
+        Some(Ok(HardwareEvent::Notification(_, _, _))) => continue,
+        Some(Ok(HardwareEvent::Disconnected(_))) => {
           return Err(ButtplugDeviceError::DeviceCommunicationError(
             "VibesOnly disconnected during authentication".to_owned(),
           ));
         }
-        Ok(Err(error)) => {
-          return Err(ButtplugDeviceError::DeviceCommunicationError(format!(
-            "VibesOnly event stream closed during authentication: {error}"
-          )));
+        Some(Err(RecvError::Lagged(skipped))) => {
+          warn!("VibesOnly lagged {} events during authentication", skipped);
+          continue;
         }
-        Err(_) => {
-          warn!("VibesOnly auth timeout — resending Auth:ABCD1234;");
-          // Get a fresh receiver to avoid missing the retry's response
-          let mut fresh_receiver = hardware.event_stream();
-          std::mem::swap(&mut event_receiver, &mut fresh_receiver);
-          drop(fresh_receiver); // drop the stale receiver
+        Some(Err(RecvError::Closed)) => {
+          return Err(ButtplugDeviceError::DeviceCommunicationError(
+            "VibesOnly event stream closed during authentication".to_owned(),
+          ));
+        }
+        None => {
+          if retries >= VIBESONLY_AUTH_MAX_RETRIES {
+            return Err(ButtplugDeviceError::DeviceCommunicationError(
+              "VibesOnly timed out during authentication".to_owned(),
+            ));
+          }
+          retries += 1;
+          warn!(
+            "VibesOnly auth timeout (retry {}/{}) — resending Auth:ABCD1234;",
+            retries, VIBESONLY_AUTH_MAX_RETRIES
+          );
+          event_receiver = hardware.event_stream();
           hardware
             .write_value(&HardwareWriteCmd::new(
               &[VIBESONLY_PROTOCOL_UUID],
@@ -333,9 +351,39 @@ impl ProtocolHandler for VibesOnly {
     async move {
       subscribe.await?;
       write.await?;
-      let deadline = tokio::time::Instant::now() + VIBESONLY_BATTERY_TIMEOUT;
+      let deadline = Instant::now() + VIBESONLY_BATTERY_TIMEOUT;
       wait_for_battery_response(&mut event_receiver, device_index, feature_index, deadline).await
     }
     .boxed()
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::{command, decrypt, is_battery_response, is_light_response};
+
+  #[test]
+  fn command_and_decrypt_round_trip() {
+    for msg in [
+      "Auth:ABCD1234;",
+      "MtInt:5025;",
+      "Stop0;",
+      "Battery;",
+      "Light:off;",
+    ] {
+      let ciphertext = command(msg);
+      assert_eq!(decrypt(&ciphertext).unwrap(), msg);
+    }
+    assert!(decrypt(&[0u8; 7]).is_err());
+  }
+
+  #[test]
+  fn response_parsers() {
+    assert_eq!(is_battery_response("50;"), Some(50));
+    assert_eq!(is_battery_response("120;"), Some(100));
+    assert_eq!(is_battery_response(";"), None);
+    assert_eq!(is_battery_response("OK;"), None);
+    assert!(is_light_response("Light:on;"));
+    assert!(!is_light_response("OK;"));
   }
 }
