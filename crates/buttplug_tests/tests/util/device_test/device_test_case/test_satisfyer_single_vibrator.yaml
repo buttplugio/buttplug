@@ -50,3 +50,18 @@ device_commands:
             endpoint: tx
             data: [0x0, 0x0, 0x0, 0x0]
             write_with_response: false
+  - !VersionGated
+      min_spec_version: 2
+      commands:
+        - !Events
+            device_index: 0
+            events:
+              - !Reads
+                - endpoint: rxblebattery
+                  data: [85]
+        - !Messages
+            device_index: 0
+            messages:
+              - !Battery
+                expected_power: 0.85
+                run_async: false

@@ -9,6 +9,16 @@ defaults:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: ff154bde-11ac-41b3-b5d1-38adbd6b32a9
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 9a934b7a-b6aa-4ad6-8d5c-e00971d67159
 configurations:
 - identifier:
@@ -22,6 +32,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 886c60a9-0dc5-4765-89b6-3cde8a4ae0ca
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: a8a7887f-c5dd-4e2c-ae88-d20e954bc65a
 - identifier:
   - '10006'
@@ -41,6 +61,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: ec1d824a-6d4b-4e28-a30d-1ad3580c6ac9
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 444d9fc4-23ed-4ea5-a1a5-923680d78af3
 - identifier:
   - '10007'
@@ -57,6 +87,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 8ac22979-0f4f-4356-b62a-15a7ea281ff6
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 4bb68190-ea62-4277-b7f1-3d6f055a939a
 - identifier:
   - '10009'
@@ -76,6 +116,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 67b9b3a8-fe80-4483-a548-8ccf9d3ae29e
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: b8219c94-f239-4f12-b3ab-ceeb816bdfb4
 - identifier:
   - '10010'
@@ -88,6 +138,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: ff015c95-0457-43e0-bcb1-a6008e14ae69
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 1340347e-7e6a-4c27-a593-7b7a41b09332
 - identifier:
   - '10011'
@@ -107,6 +167,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: d9e436b8-cb4e-4c24-a50d-77bafc947497
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 4ffc5fb8-a619-4cbc-8cc9-23104a473ee4
 - identifier:
   - '10012'
@@ -119,6 +189,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 2f07342a-4492-4061-8a13-56800216ff7d
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: a05e4d51-c296-4395-b5ba-1b8801079a15
 - identifier:
   - '10013'
@@ -138,6 +218,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: a374663a-79af-4049-81b8-576a8f4f978f
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: defd08cf-76b3-4957-88ef-5c7fb2a89ff0
 - identifier:
   - '10014'
@@ -157,6 +247,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 910b3596-a5af-4b07-890e-39187441bb9a
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: d36dda3c-edf3-4ec2-be9a-393934157102
 - identifier:
   - '10015'
@@ -176,6 +276,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 495fb39e-b79b-419f-a32e-c0654d2779e7
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 3925e9e4-fc21-4bad-8ecd-4a8780a5ce83
 - identifier:
   - '10024'
@@ -196,6 +306,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 6ba720eb-2fce-4f33-b43f-885b36128bd5
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: c771d860-0592-4962-8a05-dc2e7187bff6
 - identifier:
   - '10027'
@@ -216,6 +336,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 37dd4d5d-cde8-4fcb-84f7-6e17c1cd126e
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 4e47a95f-3a70-4bb4-829f-8b617afaaa1d
 - identifier:
   - '10030'
@@ -236,6 +366,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 76ae796f-2f6b-43ac-9fca-a60d72a52691
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 7fa5b1e2-c30f-411f-a9b5-9eeee3d95170
 - identifier:
   - '10032'
@@ -261,6 +401,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: f36b2100-5935-477f-85ec-7f76757cbfb1
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 8b5e975e-4215-4b0c-a169-7d6209746d88
 - identifier:
   - '10049'
@@ -282,6 +432,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 33579483-af7b-4c58-b4ce-6b7ee18fcec5
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 05f9af5c-d7b9-43f0-8cf5-41f0c09def28
 - identifier:
   - '10052'
@@ -303,6 +463,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 694c1f5a-baff-49c8-ac25-44bea342cfb3
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 82270653-6408-43ef-a148-cdfca58a5d2d
 - identifier:
   - '10055'
@@ -322,6 +492,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: c30c02eb-749b-4c7c-95cc-e33ecb3ce198
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: e7c09700-6df1-40c5-b5bb-0203c782dc01
 - identifier:
   - '10059'
@@ -343,6 +523,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 6301dce2-b812-4536-b0bd-19810cd4982e
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 5c90d251-a2fe-461a-a4ae-0e5172a9739d
 - identifier:
   - '10062'
@@ -364,6 +554,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: b4a18022-5b68-48ee-a0f6-4e2b3771cec2
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 44dae430-c6b4-4688-8ab6-9696d82a4b00
 - identifier:
   - '10065'
@@ -393,6 +593,16 @@ configurations:
         - 0
         - 100
     index: 2
+  - description: Battery Level
+    id: df784568-66f6-4a48-b6bd-c56da1b1c497
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 3
   id: 1715eee4-4aa5-4696-9f41-6e6c299061ec
 - identifier:
   - '10069'
@@ -414,6 +624,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 60cd9ab5-f1b7-4de1-9034-b0f39d935a7f
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: ce5ebe09-6d9d-44a1-93e9-f5247c03d3f1
 - identifier:
   - '10072'
@@ -462,6 +682,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: c34a3504-084f-4927-8c7f-3704c2f04a8b
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 8d5afdb3-47d1-4841-92d6-d3c7b1b2238e
 - identifier:
   - '10081'
@@ -482,6 +712,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: e441399b-bf88-4a62-9410-247698b4abc9
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: d609d09e-86e5-4544-bda3-16b15b532f2d
 - identifier:
   - '10090'
@@ -494,6 +734,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 26f410e1-9981-48dd-9167-36e8b43b466b
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: cfcd017c-d3fb-46ab-82d9-55438e96a3d7
 - identifier:
   - '10091'
@@ -506,6 +756,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 09dd20f1-87b5-4975-b773-d1e27545ac73
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 7fb611fe-6af4-4d0e-a6b8-0d4ee72e34af
 - identifier:
   - '10092'
@@ -519,6 +779,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: c0bf2732-5c41-4e6e-be91-184058a33448
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 98dcb92c-84a1-4a1f-88b9-7c61098020de
 - identifier:
   - '10100'
@@ -539,6 +809,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 0256ed78-6e82-45ca-b929-bb5e0d3f1364
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: c7d1d682-b311-4ce8-b552-d68b8fcde1bc
 - identifier:
   - '10102'
@@ -560,6 +840,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: fec2abc1-7311-4c13-a17a-7d13c938dba8
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 22513021-0cb9-4f30-ada7-f7ca6a86e085
 - identifier:
   - '10105'
@@ -572,6 +862,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 226af715-48b9-4a5b-8381-04aa168b263f
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 6c07e79d-8842-4e27-88a9-9a471928da5e
 - identifier:
   - '10108'
@@ -584,6 +884,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 19a4f1cd-90ee-4800-8608-489b9f02b422
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 39bfa539-7c58-49a4-87ca-a691a11c16f1
 - identifier:
   - '10109'
@@ -603,6 +913,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 3870e73f-8aea-4a73-920f-c89560a22069
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 0b5bcc9b-b5d7-49d3-9c0a-c8dc82214306
 - identifier:
   - '10110'
@@ -615,6 +935,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 086efd37-c392-4869-b902-ee4d1fe5afcb
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 40653fca-c115-4bd4-b3fa-c3875c41a562
 - identifier:
   - '10111'
@@ -634,6 +964,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 97788537-0de2-47c7-8b2a-c855229ce99b
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 5a5afa20-0518-420e-a5ab-e5b09c5c9842
 - identifier:
   - '10112'
@@ -646,6 +986,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 807a51b4-17e3-4f4a-9178-4e112b841ea5
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 0bfe78b6-a128-4c68-b874-e85ee18273f0
 - identifier:
   - '10119'
@@ -704,6 +1054,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: eac6ceea-536e-4a36-bcac-a6b7aff3b5b1
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 518071d2-a6b5-4ee9-9d10-9248fcc72d76
 - identifier:
   - '10141'
@@ -728,6 +1088,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: d7043527-aa70-4df4-9684-8a1a4c9281ba
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 16d47710-4849-42b0-aa9b-e7375a533dc5
 - identifier:
   - '10144'
@@ -748,6 +1118,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: cc3c8f8d-1978-4bbc-b6a6-c2696bf150c3
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 7ef01670-5fa3-4bb2-b8b5-3c952f4cf263
 - identifier:
   - '10146'
@@ -795,6 +1175,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 45a0480d-75c5-4bb1-bacf-fc354bda9198
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 17d338a2-dcb1-4170-9a01-ab2250f73b8f
 - identifier:
   - '10163'
@@ -817,6 +1207,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: aa5aec2a-b568-4a6b-ad14-26111c8e2aa2
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 4729ddda-fb21-4c3a-9868-b0fcbca18480
 - identifier:
   - '10167'
@@ -846,6 +1246,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 4a7c8f2a-4de5-49be-bb62-45e9c95e10e5
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 98f72ae0-a840-4805-918d-3427541325ca
 - identifier:
   - '10172'
@@ -867,6 +1277,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: d06d62ce-381b-4276-ad24-a8e7c73e71d7
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 99cfefd9-fd09-40c6-9a2f-3d68385a04bc
 - identifier:
   - '10175'
@@ -893,6 +1313,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: f7638908-e187-45ef-9925-ee4378150bf3
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: f624b4d4-5fe4-4390-9fbb-8ef170b5846c
 - identifier:
   - '10180'
@@ -913,6 +1343,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 25937b8f-a12e-4f9e-a94a-54f27324f5da
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 69243058-fb93-4791-b78e-f32f50f902b3
 - identifier:
   - '10183'
@@ -942,6 +1382,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 2d3ec135-2ea4-4e0f-baaa-3a3a8ae734e1
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 7d92f936-f672-478a-a26f-616758ff621d
 - identifier:
   - '10188'
@@ -961,6 +1411,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 3df5505c-99ff-4890-acb1-d208bf5b2e28
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: d112fbc4-9a5e-4518-b40c-f1200be124cd
 - identifier:
   - '10189'
@@ -973,6 +1433,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: c2ca2ad7-1c36-4812-934c-07a46212f9aa
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: 2278b99f-cee5-48fa-9326-8add9730e1e2
 - identifier:
   - '10190'
@@ -993,6 +1463,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 7586ffb3-6151-45ba-9596-66e673303573
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 537ce4cb-f8e2-423b-80a5-5bcbb07e6e15
 - identifier:
   - '10192'
@@ -1014,6 +1494,16 @@ configurations:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 15712b54-6bb4-4e41-8068-aee3c7092a02
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: '0687264e-3150-4d0a-818b-be6ad231d54c'
 - identifier:
   - '10196'
@@ -1033,6 +1523,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 53bb1680-8160-4aeb-b11a-765e17b5790f
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 7c33ff57-e4c7-4110-9814-451062806981
 - identifier:
   - '10197'
@@ -1053,6 +1553,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: 8da15ebe-1df8-4555-ab40-6220dd385664
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: a1cb3608-d17c-4c5f-b3d5-4c7ee87d5467
 - identifier:
   - '10199'
@@ -1078,6 +1588,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: a7d302d5-54ac-4ec5-b30b-2b3257e0182f
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 1bc5cd0a-feb7-4cfc-9155-09c7565d85e0
 - identifier:
   - '10205'
@@ -1108,6 +1628,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: c4111005-d5d2-42f1-a9b0-002402bacc0e
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: 2a429cdd-20f9-4a22-82a9-dd79234e23de
 - identifier:
   - '10307'
@@ -1129,6 +1659,16 @@ configurations:
         - 0
         - 100
     index: 1
+  - description: Battery Level
+    id: f6f2d6db-0abb-4cf7-a1f9-d2f830603d9e
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 2
   id: b0578f68-2b0b-497a-b49a-2e897d3a040a
 communication:
 - btle:
@@ -1148,6 +1688,8 @@ communication:
     services:
       '0000180a-0000-1000-8000-00805f9b34fb':
         rxblemodel: 00002a24-0000-1000-8000-00805f9b34fb
+      '0000180f-0000-1000-8000-00805f9b34fb':
+        rxblebattery: 00002a19-0000-1000-8000-00805f9b34fb
       51361500-c5e7-47c7-8a6e-47ebc99d80e8:
         command: 51361501-c5e7-47c7-8a6e-47ebc99d80e8
         tx: 51361502-c5e7-47c7-8a6e-47ebc99d80e8
