@@ -121,6 +121,13 @@ fn serial_write_thread(mut port: Box<dyn SerialPort>, receiver: mpsc::Receiver<V
   }
 }
 
+fn is_transient_io_error(kind: ErrorKind) -> bool {
+  matches!(
+    kind,
+    ErrorKind::TimedOut | ErrorKind::Interrupted | ErrorKind::WouldBlock
+  )
+}
+
 fn serial_read_thread(
   mut port: Box<dyn SerialPort>,
   sender: mpsc::Sender<Vec<u8>>,
@@ -136,6 +143,10 @@ fn serial_read_thread(
           continue;
         }
         match port.read(&mut buf) {
+          Ok(0) => {
+            thread::sleep(Duration::from_millis(10));
+            continue;
+          }
           Ok(len) => {
             trace!("Got {} serial bytes", len);
             if sender.blocking_send(buf[0..len].to_vec()).is_err() {
@@ -143,20 +154,30 @@ fn serial_read_thread(
               break;
             }
           }
+          Err(e) if is_transient_io_error(e.kind()) => {
+            thread::sleep(Duration::from_millis(10));
+            continue;
+          }
           Err(e) => {
-            if e.kind() == ErrorKind::TimedOut {
-              continue;
-            }
-            error!("Serial port error: {:?}", e);
+            warn!(
+              "Fatal error reading from serial port, breaking out of read loop: {:?}",
+              e
+            );
+            break;
           }
         }
       }
       Err(e) => {
-        warn!("Error reading from serial port: {:?}", e);
-        if e.kind() == serialport::ErrorKind::NoDevice {
-          info!("Serial device gone, breaking out of read loop.");
-          break;
+        if matches!(e.kind(), serialport::ErrorKind::Io(kind) if is_transient_io_error(kind)) {
+          warn!("Transient error reading from serial port: {:?}", e);
+          thread::sleep(Duration::from_millis(10));
+          continue;
         }
+        info!(
+          "Serial device gone or unrecoverable error ({:?}), breaking out of read loop.",
+          e
+        );
+        break;
       }
     }
   }
@@ -296,8 +317,10 @@ impl HardwareInternal for SerialPortHardware {
 
   fn disconnect(&self) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
     let connected = self.connected.clone();
+    let token = self.thread_cancellation_token.clone();
     async move {
       connected.store(false, Ordering::Relaxed);
+      token.cancel();
       Ok(())
     }
     .boxed()
@@ -391,5 +414,210 @@ impl HardwareInternal for SerialPortHardware {
 impl Drop for SerialPortHardware {
   fn drop(&mut self) {
     self.thread_cancellation_token.cancel();
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use serialport::{ClearBuffer, DataBits, FlowControl, Parity, StopBits};
+  use std::{
+    collections::VecDeque,
+    io::{self, Read, Write},
+    sync::Mutex as StdMutex,
+  };
+
+  struct MockSerialPort {
+    bytes_to_read_results: StdMutex<VecDeque<serialport::Result<u32>>>,
+    read_results: StdMutex<VecDeque<io::Result<Vec<u8>>>>,
+  }
+
+  impl MockSerialPort {
+    fn new(
+      bytes_to_read_results: Vec<serialport::Result<u32>>,
+      read_results: Vec<io::Result<Vec<u8>>>,
+    ) -> Self {
+      Self {
+        bytes_to_read_results: StdMutex::new(bytes_to_read_results.into()),
+        read_results: StdMutex::new(read_results.into()),
+      }
+    }
+  }
+
+  impl Read for MockSerialPort {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+      match self.read_results.lock().unwrap().pop_front() {
+        Some(Ok(data)) => {
+          let len = data.len().min(buf.len());
+          buf[..len].copy_from_slice(&data[..len]);
+          Ok(len)
+        }
+        Some(Err(e)) => Err(e),
+        None => Err(io::Error::new(ErrorKind::Other, "eof")),
+      }
+    }
+  }
+
+  impl Write for MockSerialPort {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+      Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+      Ok(())
+    }
+  }
+
+  impl SerialPort for MockSerialPort {
+    fn name(&self) -> Option<String> {
+      Some("mock".to_owned())
+    }
+    fn baud_rate(&self) -> serialport::Result<u32> {
+      Ok(115200)
+    }
+    fn data_bits(&self) -> serialport::Result<DataBits> {
+      Ok(DataBits::Eight)
+    }
+    fn flow_control(&self) -> serialport::Result<FlowControl> {
+      Ok(FlowControl::None)
+    }
+    fn parity(&self) -> serialport::Result<Parity> {
+      Ok(Parity::None)
+    }
+    fn stop_bits(&self) -> serialport::Result<StopBits> {
+      Ok(StopBits::One)
+    }
+    fn timeout(&self) -> Duration {
+      Duration::from_millis(100)
+    }
+    fn set_baud_rate(&mut self, _: u32) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn set_data_bits(&mut self, _: DataBits) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn set_flow_control(&mut self, _: FlowControl) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn set_parity(&mut self, _: Parity) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn set_stop_bits(&mut self, _: StopBits) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn set_timeout(&mut self, _: Duration) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn write_request_to_send(&mut self, _: bool) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn write_data_terminal_ready(&mut self, _: bool) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn read_clear_to_send(&mut self) -> serialport::Result<bool> {
+      Ok(false)
+    }
+    fn read_data_set_ready(&mut self) -> serialport::Result<bool> {
+      Ok(false)
+    }
+    fn read_ring_indicator(&mut self) -> serialport::Result<bool> {
+      Ok(false)
+    }
+    fn read_carrier_detect(&mut self) -> serialport::Result<bool> {
+      Ok(false)
+    }
+    fn bytes_to_read(&self) -> serialport::Result<u32> {
+      self
+        .bytes_to_read_results
+        .lock()
+        .unwrap()
+        .pop_front()
+        .unwrap_or_else(|| {
+          Err(serialport::Error::new(
+            serialport::ErrorKind::Io(ErrorKind::Other),
+            "Input/output error",
+          ))
+        })
+    }
+    fn bytes_to_write(&self) -> serialport::Result<u32> {
+      Ok(0)
+    }
+    fn clear(&self, _: ClearBuffer) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn try_clone(&self) -> serialport::Result<Box<dyn SerialPort>> {
+      Err(serialport::Error::new(
+        serialport::ErrorKind::Unknown,
+        "clone not supported",
+      ))
+    }
+    fn set_break(&self) -> serialport::Result<()> {
+      Ok(())
+    }
+    fn clear_break(&self) -> serialport::Result<()> {
+      Ok(())
+    }
+  }
+
+  #[test]
+  fn serial_read_thread_exits_on_io_error_from_bytes_to_read() {
+    let port = Box::new(MockSerialPort::new(
+      vec![Err(serialport::Error::new(
+        serialport::ErrorKind::Io(ErrorKind::Other),
+        "Input/output error",
+      ))],
+      vec![],
+    ));
+    let (tx, _rx) = mpsc::channel(4);
+    let token = CancellationToken::new();
+
+    let handle = thread::spawn(move || serial_read_thread(port, tx, token));
+    handle
+      .join()
+      .expect("serial_read_thread should exit cleanly on IO error");
+  }
+
+  #[test]
+  fn serial_read_thread_exits_on_fatal_read_error() {
+    let port = Box::new(MockSerialPort::new(
+      vec![Ok(4)],
+      vec![Err(io::Error::new(
+        ErrorKind::BrokenPipe,
+        "device unplugged",
+      ))],
+    ));
+    let (tx, _rx) = mpsc::channel(4);
+    let token = CancellationToken::new();
+
+    let handle = thread::spawn(move || serial_read_thread(port, tx, token));
+    handle
+      .join()
+      .expect("serial_read_thread should exit cleanly on fatal read error");
+  }
+
+  #[test]
+  fn serial_read_thread_recovers_from_transient_error_then_exits() {
+    let port = Box::new(MockSerialPort::new(
+      vec![
+        Err(serialport::Error::new(
+          serialport::ErrorKind::Io(ErrorKind::TimedOut),
+          "timed out",
+        )),
+        Ok(2),
+        Err(serialport::Error::new(
+          serialport::ErrorKind::NoDevice,
+          "gone",
+        )),
+      ],
+      vec![Ok(vec![0xAA, 0x55])],
+    ));
+    let (tx, mut rx) = mpsc::channel(4);
+    let token = CancellationToken::new();
+
+    let handle = thread::spawn(move || serial_read_thread(port, tx, token));
+    handle
+      .join()
+      .expect("serial_read_thread should exit after NoDevice");
+    assert_eq!(rx.try_recv().unwrap(), vec![0xAA, 0x55]);
   }
 }
