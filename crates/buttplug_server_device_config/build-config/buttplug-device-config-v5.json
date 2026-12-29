@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 91
+    "minor": 92
   },
   "protocols": {
     "activejoy": {
@@ -27287,7 +27287,8 @@
               "skeena",
               "Sync 2",
               "Sync O",
-              "Sync Lite"
+              "Sync Lite",
+              "Sync Go"
             ],
             "services": {
               "f000bb03-0451-4000-b000-000000000000": {
@@ -27421,6 +27422,39 @@
             "Sync O"
           ],
           "name": "WeVibe Sync O"
+        },
+        {
+          "features": [
+            {
+              "id": "931a3d88-669f-49b7-861f-b2cf12925f4e",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    30
+                  ]
+                }
+              }
+            },
+            {
+              "id": "d1628b8d-288f-4988-9933-e921a93666b9",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    30
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "94b3e46a-9c83-4acf-b919-2b7d20332f1b",
+          "identifier": [
+            "Sync Go"
+          ],
+          "name": "WeVibe Sync Go"
         }
       ],
       "defaults": {

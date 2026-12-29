@@ -90,6 +90,25 @@ configurations:
         - 30
     index: 0
   id: 917d5891-c0aa-4cbd-9a5c-db888c0e2e1b
+- identifier:
+  - Sync Go
+  name: WeVibe Sync Go
+  features:
+  - id: 931a3d88-669f-49b7-861f-b2cf12925f4e
+    output:
+      vibrate:
+        value:
+        - 0
+        - 30
+    index: 0
+  - id: d1628b8d-288f-4988-9933-e921a93666b9
+    output:
+      vibrate:
+        value:
+        - 0
+        - 30
+    index: 1
+  id: 94b3e46a-9c83-4acf-b919-2b7d20332f1b
 communication:
 - btle:
     names:
@@ -99,6 +118,7 @@ communication:
     - Sync 2
     - Sync O
     - Sync Lite
+    - Sync Go
     services:
       f000bb03-0451-4000-b000-000000000000:
         tx: f000c000-0451-4000-b000-000000000000
