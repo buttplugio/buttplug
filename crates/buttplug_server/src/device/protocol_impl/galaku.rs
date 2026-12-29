@@ -72,34 +72,6 @@ fn send_bytes(data: Vec<u32>) -> Vec<u8> {
   uint8_array
 }
 
-/*
-
-fn decrypt(data: Vec<u32>) -> Vec<u32> {
-  let mut new_data = vec![data[0]];
-  for i in 1..data.len() {
-    let a = get_tab_key(data[i - 1] as usize, i);
-    let u = (data[i] as i32 - a as i32) ^ data[0] as i32 ^ a as i32;
-    new_data.push(if u < 0 { (u + 256) as u32 } else { u as u32 });
-  }
-  new_data
-}
-
-
-fn read_value(data: Vec<u8>) -> u32 {
-  let mut uint32_data: Vec<u32> = Vec::new();
-  for value in data {
-    uint32_data.push(value as u32);
-  }
-  let decrypted_data = decrypt(uint32_data);
-  if !decrypted_data.is_empty() {
-    decrypted_data[4]
-  } else {
-    0
-  }
-}
-
-*/
-
 const GALAKU_PROTOCOL_UUID: Uuid = uuid!("766d15d5-0f43-4768-a73a-96ff48bc389e");
 generic_protocol_initializer_setup!(Galaku, "galaku");
 
@@ -323,16 +295,12 @@ impl ProtocolHandler for Galaku {
             if endpoint != Endpoint::RxBLEBattery {
               continue;
             }
-            let level = if device.name() == "K133" {
-              k133_battery_level(&data).ok_or_else(|| {
-                ButtplugDeviceError::ProtocolSpecificError(
-                  "Galaku".to_owned(),
-                  "Invalid K133 battery reply".to_owned(),
-                )
-              })?
-            } else {
-              data[0]
-            };
+            let level = decrypt_battery_level(&data).ok_or_else(|| {
+              ButtplugDeviceError::ProtocolSpecificError(
+                "Galaku".to_owned(),
+                "Invalid Galaku battery reply".to_owned(),
+              )
+            })?;
             let battery_reading = InputReadingV4::new(
               device_index,
               feature_index,
@@ -355,7 +323,7 @@ impl ProtocolHandler for Galaku {
   }
 }
 
-fn k133_battery_level(packet: &[u8]) -> Option<u8> {
+fn decrypt_battery_level(packet: &[u8]) -> Option<u8> {
   let mut decoded = [0u8; 12];
   if packet.len() != decoded.len() {
     return None;
@@ -372,10 +340,22 @@ fn k133_battery_level(packet: &[u8]) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-  use super::k133_battery_level;
+  use super::{decrypt_battery_level, encrypt};
+
+  fn encode_battery_reply(seed: u8, header: [u8; 3], level: u8) -> [u8; 12] {
+    let mut plain = [
+      seed, header[0], header[1], header[2], level, 0, 0, 0, 0, 0x81, 0, 0,
+    ];
+    plain[11] = plain[..11].iter().copied().fold(0u8, u8::wrapping_add);
+    let encrypted: Vec<u8> = encrypt(plain.into_iter().map(u32::from).collect())
+      .into_iter()
+      .map(|v| v as u8)
+      .collect();
+    encrypted.try_into().unwrap()
+  }
 
   #[test]
-  fn k133_full_charge_replies() {
+  fn battery_full_charge_replies() {
     for packet in [
       [
         0x07, 0x27, 0x36, 0x46, 0x8b, 0x17, 0x67, 0x47, 0xd7, 0x46, 0x37, 0x3d,
@@ -384,11 +364,28 @@ mod tests {
         0x63, 0xcb, 0xda, 0x62, 0xa7, 0x73, 0x83, 0x63, 0x7b, 0xe2, 0x9b, 0xfd,
       ],
     ] {
-      assert_eq!(k133_battery_level(&packet), Some(100));
+      assert_eq!(decrypt_battery_level(&packet), Some(100));
       let mut corrupt = packet;
       corrupt[11] ^= 1;
-      assert_eq!(k133_battery_level(&corrupt), None);
-      assert_eq!(k133_battery_level(&packet[..11]), None);
+      assert_eq!(decrypt_battery_level(&corrupt), None);
+      assert_eq!(decrypt_battery_level(&packet[..11]), None);
     }
+  }
+
+  #[test]
+  fn battery_round_trip_and_validation() {
+    for (seed, level) in [(0x00, 0), (0x23, 50), (0xff, 100)] {
+      let packet = encode_battery_reply(seed, [0xa0, 0xb1, 0x01], level);
+      assert_eq!(decrypt_battery_level(&packet), Some(level));
+    }
+
+    assert_eq!(decrypt_battery_level(&[]), None);
+    assert_eq!(decrypt_battery_level(&[0u8; 13]), None);
+
+    let bad_header = encode_battery_reply(0x07, [0xa0, 0xb2, 0x01], 50);
+    assert_eq!(decrypt_battery_level(&bad_header), None);
+
+    let out_of_range = encode_battery_reply(0x07, [0xa0, 0xb1, 0x01], 101);
+    assert_eq!(decrypt_battery_level(&out_of_range), None);
   }
 }
