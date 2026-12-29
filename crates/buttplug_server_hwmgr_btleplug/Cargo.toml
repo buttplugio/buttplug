@@ -25,14 +25,14 @@ buttplug_server = { version = "12.0.0", path = "../buttplug_server", default-fea
 buttplug_server_device_config = { version = "12.0.0", path = "../buttplug_server_device_config" }
 futures = "0.3.34"
 futures-util = "0.3.34"
-log = "0.4.34"
-tokio = { version = "1.53.1", features = ["sync", "time"] }
+log = "0.4.35"
+tokio = { version = "1.55.1", features = ["sync", "time"] }
 # btleplug = { version = "0.12.0", path = "../../../btleplug" }
-btleplug = { version = "0.13.4" }
-async-trait = "0.1.92"
-uuid = { version = "1.26.1", features = ["serde", "v4"] }
+btleplug = { version = "0.13.7" }
+async-trait = "0.1.95"
+uuid = { version = "1.30.0", features = ["serde", "v4"] }
 dashmap = { version = "6.2.1", features = ["serde"] }
-tracing = "0.1.44"
+tracing = "0.1.45"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62.2", features = ["Devices_Bluetooth", "Foundation"] }

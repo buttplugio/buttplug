@@ -26,14 +26,14 @@ wasm = ["buttplug_core/wasm"]
 [dependencies]
 buttplug_core = { version = "11.0.1", path = "../buttplug_core", default-features = false }
 futures = "0.3.34"
-thiserror = "2.0.20"
-log = "0.4.34"
-getset = "0.1.7"
-tokio = { version = "1.53.1", features = ["macros"] }
+thiserror = "2.0.27"
+log = "0.4.35"
+getset = "0.1.8"
+tokio = { version = "1.55.1", features = ["macros"] }
 dashmap = { version = "6.2.1" }
-tracing = "0.1.44"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-jsonschema = { version = "0.56.0", default-features = false }
+tracing = "0.1.45"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+jsonschema = { version = "0.68.0", default-features = false }
 strum = "0.28.0"
 strum_macros = "0.28.0"
