@@ -37,7 +37,7 @@ use tokio_tungstenite::{
   Connector,
   connect_async,
   connect_async_tls_with_config,
-  tungstenite::protocol::Message,
+  tungstenite::protocol::{CloseFrame, Message, frame::coding::CloseCode},
 };
 use url::Url;
 
@@ -195,6 +195,12 @@ impl ButtplugConnectorTransport for ButtplugWebsocketClientTransport {
                       writer.send(out_msg).await.expect("This should never fail?");
                     } else {
                       info!("Connector holding websocket dropped, returning");
+                      let _ = writer
+                        .send(Message::Close(Some(CloseFrame {
+                          code: CloseCode::Normal,
+                          reason: "Connector dropped".into(),
+                        })))
+                        .await;
                       writer.close().await.unwrap_or_else(|err| error!("{}", err));
                       if incoming_sender
                         .send(ButtplugTransportIncomingMessage::Close("Server closed connection".to_owned()))
@@ -244,10 +250,24 @@ impl ButtplugConnectorTransport for ButtplugWebsocketClientTransport {
                         }
                         Message::Pong(_) => {}
                         Message::Frame(_) => {}
-                        Message::Close(_) => {
+                        Message::Close(frame) => {
                           info!("Websocket has requested close.");
+                          let close_msg = match frame {
+                            Some(frame) if !frame.reason.is_empty() => {
+                              format!("Server closed connection ({}: {})", frame.code, frame.reason)
+                            }
+                            Some(frame) => format!("Server closed connection ({})", frame.code),
+                            None => "Server closed connection".to_owned(),
+                          };
+                          let _ = writer
+                            .send(Message::Close(Some(CloseFrame {
+                              code: CloseCode::Normal,
+                              reason: "Client acknowledged close".into(),
+                            })))
+                            .await;
+                          writer.close().await.unwrap_or_else(|err| error!("{}", err));
                           if incoming_sender
-                            .send(ButtplugTransportIncomingMessage::Close("Server closed connection".to_owned()))
+                            .send(ButtplugTransportIncomingMessage::Close(close_msg))
                             .await
                             .is_err()
                           {
@@ -272,6 +292,12 @@ impl ButtplugConnectorTransport for ButtplugWebsocketClientTransport {
                     //
                     // TODO Emit a full error here that should bubble up to the client.
                     info!("Websocket requested to disconnect.");
+                    let _ = writer
+                      .send(Message::Close(Some(CloseFrame {
+                        code: CloseCode::Normal,
+                        reason: "Client requested disconnect".into(),
+                      })))
+                      .await;
                     writer.close().await.unwrap_or_else(|err| error!("{}", err));
                     if incoming_sender
                       .send(ButtplugTransportIncomingMessage::Close("Disconnect notifier triggered, closed connection".to_owned()))

@@ -46,6 +46,7 @@ use tokio::{
   },
   time::sleep,
 };
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Message, frame::coding::CloseCode};
 use tokio_util::sync::CancellationToken;
 
 async fn run_connection_loop(
@@ -141,6 +142,12 @@ async fn run_connection_loop(
     }
   }
 
+  let _ = websocket_server_sender
+    .send(Message::Close(Some(CloseFrame {
+      code: CloseCode::Normal,
+      reason: "Websocket device connection closed".into(),
+    })))
+    .await;
   if let Err(e) = websocket_server_sender.close().await {
     error!("Error closing websocket: {}", e);
   }

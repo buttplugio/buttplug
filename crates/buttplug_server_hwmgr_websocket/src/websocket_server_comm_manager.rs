@@ -16,6 +16,7 @@ use futures::{FutureExt, StreamExt};
 use getset::{CopyGetters, Getters};
 use serde::{Deserialize, Serialize};
 use tokio::{net::TcpListener, select, sync::mpsc::Sender};
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, frame::coding::CloseCode};
 use tokio_util::sync::CancellationToken;
 
 // Packet format received from external devices.
@@ -137,7 +138,13 @@ impl WebsocketServerDeviceCommunicationManager {
                       packet
                     } else {
                       error!("Did not receive a valid JSON info packet as the first packet, disconnecting.");
-                      if let Err(err) = ws_stream.close(None).await {
+                      if let Err(err) = ws_stream
+                        .close(Some(CloseFrame {
+                          code: CloseCode::Invalid,
+                          reason: "Invalid JSON info packet".into(),
+                        }))
+                        .await
+                      {
                         error!("Error closing connection: {}", err);
                       }
                       return;
@@ -158,6 +165,15 @@ impl WebsocketServerDeviceCommunicationManager {
                   }
                 } else {
                   error!("Did not receive info message as first packet, dropping connection.");
+                  if let Err(err) = ws_stream
+                    .close(Some(CloseFrame {
+                      code: CloseCode::Unsupported,
+                      reason: "Expected text info packet".into(),
+                    }))
+                    .await
+                  {
+                    error!("Error closing connection: {}", err);
+                  }
                 }
               });
             },

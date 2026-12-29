@@ -89,6 +89,35 @@ impl ButtplugWebsocketServerTransportBuilder {
   }
 }
 
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Message, frame::coding::CloseCode};
+
+async fn send_close_frame<S>(sender: &mut S, code: CloseCode, reason: &'static str)
+where
+  S: SinkExt<Message> + Unpin,
+  S::Error: fmt::Display,
+{
+  let frame = CloseFrame {
+    code,
+    reason: reason.into(),
+  };
+  if let Err(e) = sender.send(Message::Close(Some(frame))).await {
+    warn!("Cannot send close frame, assuming connection already closed: {e}");
+  }
+  if let Err(e) = sender.close().await {
+    warn!("Cannot close, assuming connection already closed: {e}");
+  }
+}
+
+fn format_close_message(frame: Option<CloseFrame>, default: &str) -> String {
+  match frame {
+    Some(frame) if !frame.reason.is_empty() => {
+      format!("{default} ({}: {})", frame.code, frame.reason)
+    }
+    Some(frame) => format!("{default} ({})", frame.code),
+    None => default.to_owned(),
+  }
+}
+
 async fn run_connection_loop(
   ws_stream: tokio_tungstenite::WebSocketStream<TcpStream>,
   mut request_receiver: Receiver<ButtplugSerializedMessage>,
@@ -105,10 +134,13 @@ async fn run_connection_loop(
     select! {
       _ = disconnect_notifier.notified().fuse() => {
         info!("Websocket server connector requested disconnect.");
-        if websocket_server_sender.close().await.is_err() {
-          warn!("Cannot close, assuming connection already closed");
-          return;
-        }
+        send_close_frame(
+          &mut websocket_server_sender,
+          CloseCode::Normal,
+          "Websocket server connector requested disconnect",
+        )
+        .await;
+        return;
       },
       _ = sleep(Duration::from_millis(10000)).fuse() => {
         if pong_count == 0 {
@@ -149,9 +181,12 @@ async fn run_connection_loop(
           }
         } else {
           info!("Websocket server connector owner dropped, disconnecting websocket connection.");
-          if websocket_server_sender.close().await.is_err() {
-            warn!("Cannot close, assuming connection already closed");
-          }
+          send_close_frame(
+            &mut websocket_server_sender,
+            CloseCode::Normal,
+            "Websocket server connector owner dropped",
+          )
+          .await;
           return;
         }
       }
@@ -167,12 +202,17 @@ async fn run_connection_loop(
                     break;
                   }
                 }
-                tokio_tungstenite::tungstenite::Message::Close(_) => {
-                  let _ = response_sender.send(ButtplugTransportIncomingMessage::Close("Websocket server closed".to_owned())).await;
-                  // If closing errors out, log it but there's not a lot we can do.
-                  if let Err(e) = websocket_server_sender.close().await {
-                    error!("Error closing websocket: {:?}", e);
-                  }
+                tokio_tungstenite::tungstenite::Message::Close(frame) => {
+                  let close_msg = format_close_message(frame, "Websocket server closed");
+                  let _ = response_sender
+                    .send(ButtplugTransportIncomingMessage::Close(close_msg))
+                    .await;
+                  send_close_frame(
+                    &mut websocket_server_sender,
+                    CloseCode::Normal,
+                    "Websocket server closed",
+                  )
+                  .await;
                   break;
                 }
                 tokio_tungstenite::tungstenite::Message::Ping(val) => {
@@ -438,5 +478,111 @@ mod test {
       .await
       .unwrap();
     assert!(connect_task.await.unwrap().is_ok());
+  }
+
+  #[tokio::test]
+  async fn server_disconnect_sends_normal_close_frame() {
+    use futures::StreamExt;
+    use tokio_tungstenite::tungstenite::protocol::{Message, frame::coding::CloseCode};
+
+    let bound_port = Arc::new(Mutex::new(None));
+    let callback_port = bound_port.clone();
+    let transport = ButtplugWebsocketServerTransportBuilder::default()
+      .listen_address("127.0.0.1:0".parse().unwrap())
+      .on_listener_bound(move |port| {
+        *callback_port.lock().unwrap() = Some(port);
+      })
+      .finish();
+    let (_outgoing_sender, outgoing_receiver) = mpsc::channel::<ButtplugSerializedMessage>(1);
+    let (incoming_sender, _incoming_receiver) =
+      mpsc::channel::<ButtplugTransportIncomingMessage>(1);
+    let connect_fut = transport.connect(outgoing_receiver, incoming_sender);
+    let connect_task = tokio::spawn(connect_fut);
+
+    let port = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+      loop {
+        if let Some(port) = *bound_port.lock().unwrap() {
+          return port;
+        }
+        tokio::task::yield_now().await;
+      }
+    })
+    .await
+    .expect("listener bound callback was not called");
+
+    let (mut client_ws, _) = connect_async(format!("ws://127.0.0.1:{port}"))
+      .await
+      .unwrap();
+    connect_task.await.unwrap().unwrap();
+
+    transport.disconnect().await.unwrap();
+
+    let msg = tokio::time::timeout(std::time::Duration::from_secs(2), client_ws.next())
+      .await
+      .expect("timed out waiting for close frame")
+      .expect("stream ended without close frame")
+      .expect("websocket error");
+    match msg {
+      Message::Close(Some(frame)) => {
+        assert_eq!(frame.code, CloseCode::Normal);
+      }
+      other => panic!("Expected Close frame with Normal code, got: {other:?}"),
+    }
+  }
+
+  #[tokio::test]
+  async fn incoming_close_frame_propagates_code_and_reason() {
+    use futures::SinkExt;
+    use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Message, frame::coding::CloseCode};
+
+    let bound_port = Arc::new(Mutex::new(None));
+    let callback_port = bound_port.clone();
+    let transport = ButtplugWebsocketServerTransportBuilder::default()
+      .listen_address("127.0.0.1:0".parse().unwrap())
+      .on_listener_bound(move |port| {
+        *callback_port.lock().unwrap() = Some(port);
+      })
+      .finish();
+    let (_outgoing_sender, outgoing_receiver) = mpsc::channel::<ButtplugSerializedMessage>(1);
+    let (incoming_sender, mut incoming_receiver) =
+      mpsc::channel::<ButtplugTransportIncomingMessage>(4);
+    let connect_fut = transport.connect(outgoing_receiver, incoming_sender);
+    let connect_task = tokio::spawn(connect_fut);
+
+    let port = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+      loop {
+        if let Some(port) = *bound_port.lock().unwrap() {
+          return port;
+        }
+        tokio::task::yield_now().await;
+      }
+    })
+    .await
+    .expect("listener bound callback was not called");
+
+    let (mut client_ws, _) = connect_async(format!("ws://127.0.0.1:{port}"))
+      .await
+      .unwrap();
+    connect_task.await.unwrap().unwrap();
+
+    client_ws
+      .send(Message::Close(Some(CloseFrame {
+        code: CloseCode::Away,
+        reason: "shutting down".into(),
+      })))
+      .await
+      .unwrap();
+
+    let incoming =
+      tokio::time::timeout(std::time::Duration::from_secs(2), incoming_receiver.recv())
+        .await
+        .expect("timed out waiting for close event")
+        .expect("incoming channel closed");
+    match incoming {
+      ButtplugTransportIncomingMessage::Close(msg) => {
+        assert!(msg.contains("shutting down"), "unexpected message: {msg}");
+      }
+      other => panic!("Expected Close message, got: {other:?}"),
+    }
   }
 }
