@@ -6,28 +6,30 @@ device_commands:
   - !Messages
       device_index: 0
       messages:
-        - !Vibrate
+        - !Scalar
           - Index: 0
-            Speed: 0.5
+            Scalar: 0.5
+            ActuatorType: Oscillate
   - !Commands
       device_index: 0
       commands:
         - !Write
             endpoint: tx
-            data: [0x55, 0x03, 0x03, 0x00, 0x02, 0x07]
+            data: [0x55, 0x04, 0x00, 0x00, 0x00, 0x80, 0xaa]
             write_with_response: false
   - !Messages
       device_index: 0
       messages:
-        - !Vibrate
+        - !Scalar
           - Index: 0
-            Speed: 0.75
+            Scalar: 0.75
+            ActuatorType: Oscillate
   - !Commands
       device_index: 0
       commands:
         - !Write
             endpoint: tx
-            data: [0x55, 0x03, 0x03, 0x00, 0x03, 0x08]
+            data: [0x55, 0x04, 0x00, 0x00, 0x00, 0xc0, 0xaa]
             write_with_response: false
   - !Messages
       device_index: 0
@@ -38,5 +40,5 @@ device_commands:
       commands:
         - !Write
             endpoint: tx
-            data: [0x55, 0x03, 0x03, 0x00, 0x00, 0x05]
+            data: [0x55, 0x04, 0x00, 0x00, 0x00, 0x00, 0xaa]
             write_with_response: false
