@@ -259,12 +259,7 @@ impl ButtplugConnectorTransport for ButtplugWebsocketClientTransport {
                             Some(frame) => format!("Server closed connection ({})", frame.code),
                             None => "Server closed connection".to_owned(),
                           };
-                          let _ = writer
-                            .send(Message::Close(Some(CloseFrame {
-                              code: CloseCode::Normal,
-                              reason: "Client acknowledged close".into(),
-                            })))
-                            .await;
+                          writer.flush().await.unwrap_or_else(|err| error!("{}", err));
                           writer.close().await.unwrap_or_else(|err| error!("{}", err));
                           if incoming_sender
                             .send(ButtplugTransportIncomingMessage::Close(close_msg))

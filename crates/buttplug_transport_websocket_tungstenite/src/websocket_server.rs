@@ -207,12 +207,10 @@ async fn run_connection_loop(
                   let _ = response_sender
                     .send(ButtplugTransportIncomingMessage::Close(close_msg))
                     .await;
-                  send_close_frame(
-                    &mut websocket_server_sender,
-                    CloseCode::Normal,
-                    "Websocket server closed",
-                  )
-                  .await;
+                  websocket_server_sender
+                    .flush()
+                    .await
+                    .unwrap_or_else(|err| warn!("Cannot flush close frame: {err}"));
                   break;
                 }
                 tokio_tungstenite::tungstenite::Message::Ping(val) => {
@@ -532,7 +530,7 @@ mod test {
 
   #[tokio::test]
   async fn incoming_close_frame_propagates_code_and_reason() {
-    use futures::SinkExt;
+    use futures::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Message, frame::coding::CloseCode};
 
     let bound_port = Arc::new(Mutex::new(None));
@@ -583,6 +581,19 @@ mod test {
         assert!(msg.contains("shutting down"), "unexpected message: {msg}");
       }
       other => panic!("Expected Close message, got: {other:?}"),
+    }
+
+    let echoed_close = tokio::time::timeout(std::time::Duration::from_secs(2), client_ws.next())
+      .await
+      .expect("timed out waiting for echoed close frame")
+      .expect("stream ended without echoed close frame")
+      .expect("websocket error");
+    match echoed_close {
+      Message::Close(Some(frame)) => {
+        assert_eq!(frame.code, CloseCode::Away);
+        assert_eq!(frame.reason, "shutting down");
+      }
+      other => panic!("Expected echoed Close frame, got: {other:?}"),
     }
   }
 }

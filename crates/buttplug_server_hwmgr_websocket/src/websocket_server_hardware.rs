@@ -112,7 +112,10 @@ async fn run_connection_loop(
                     .send(HardwareEvent::Disconnected(
                       address.to_owned()
                     ));
-                  break;
+                  if let Err(e) = websocket_server_sender.flush().await {
+                    error!("Error acknowledging websocket close: {}", e);
+                  }
+                  return;
                 }
                 tokio_tungstenite::tungstenite::Message::Ping(_) => {
                   // noop
