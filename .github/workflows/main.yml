@@ -47,9 +47,9 @@ jobs:
       continue-on-error: true
       run: cargo fmt --all -- --check
     - name: Build Debug
-      run: cargo build
+      run: cargo build --locked
     - name: Run tests
-      run: cargo test
+      run: cargo test --locked
     # Only run doc gen on windows. It has the most code to build anyways, all other projects are a subset of it.
     - name: Run doc gen
       if: startsWith(matrix.os, 'windows')
