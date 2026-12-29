@@ -26,6 +26,10 @@ configurations:
   name: Hismith Mini Sex Machine
   id: fa840f6f-6815-4fed-b238-4260ac21b90f
 - identifier:
+  - '1007'
+  name: Hismith Max
+  id: 87b0f5d8-f3a0-4bfc-801b-5d1a8ec22fa9
+- identifier:
   - '1101'
   name: Hismith Servo Sex Machine
   id: 330de697-9702-4bc7-89d6-3faf603f0238

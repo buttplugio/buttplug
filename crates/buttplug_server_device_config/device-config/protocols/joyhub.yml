@@ -1472,6 +1472,26 @@ configurations:
     index: 1
   id: cb6f0926-32bd-4b48-8676-4cd6df9123a4
 - identifier:
+  - J-Pylon
+  - J-PYLON
+  name: JoyHub Pylon
+  features:
+  - id: 54e9f25b-f9bb-49c6-a466-20b4385c64f9
+    output:
+      oscillate:
+        value:
+        - 0
+        - 255
+    index: 0
+  - id: 63d72cb2-7cb3-44a0-b833-68a78debd6dd
+    output:
+      vibrate:
+        value:
+        - 0
+        - 255
+    index: 1
+  id: f89d0f2b-b48d-4811-9156-3884400e14fc
+- identifier:
   - J-Marshal
   name: JoyHub Marshal
   features:
@@ -3084,6 +3104,8 @@ communication:
     - J-Paean
     - J-Mega
     - J-Pyrra
+    - J-Pylon
+    - J-PYLON
     services:
       0000ffa0-0000-1000-8000-00805f9b34fb:
         tx: 0000ffa1-0000-1000-8000-00805f9b34fb

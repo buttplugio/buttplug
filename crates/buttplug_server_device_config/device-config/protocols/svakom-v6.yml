@@ -82,6 +82,7 @@ configurations:
   id: 1e587721-7e91-44b2-9612-f9cfd88389fc
 - identifier:
   - ST462A
+  - Klitty
   name: Svakom Klitty
   features:
   - id: e420ade4-22b0-4a72-adfc-18a5e065bb53
@@ -116,6 +117,7 @@ communication:
     - VA617A-3
     - VA617A-4
     - ST462A
+    - Klitty
     services:
       0000ffe0-0000-1000-8000-00805f9b34fb:
         tx: 0000ffe1-0000-1000-8000-00805f9b34fb

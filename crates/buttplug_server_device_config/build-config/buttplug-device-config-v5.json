@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 90
+    "minor": 91
   },
   "protocols": {
     "activejoy": {
@@ -4927,6 +4927,13 @@
           "name": "Hismith Mini Sex Machine"
         },
         {
+          "id": "87b0f5d8-f3a0-4bfc-801b-5d1a8ec22fa9",
+          "identifier": [
+            "1007"
+          ],
+          "name": "Hismith Max"
+        },
+        {
           "id": "330de697-9702-4bc7-89d6-3faf603f0238",
           "identifier": [
             "1101"
@@ -5247,7 +5254,8 @@
               "HPB-376",
               "AP-22-892",
               "HPB-S302",
-              "HPB-501"
+              "HPB-501",
+              "V529"
             ],
             "services": {
               "0000180f-0000-1000-8000-00805f9b34fb": {
@@ -6165,6 +6173,59 @@
             "HPB-501"
           ],
           "name": "Honey Play Box Noah"
+        },
+        {
+          "features": [
+            {
+              "description": "Vibrator 1",
+              "id": "1756fa3b-889b-482d-992b-22c44a491886",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Vibrator 2",
+              "id": "3ac8c355-9dfb-4ddb-9c82-8b5ee57ab03c",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "Battery Level",
+              "id": "05c6eda0-c806-44fe-a920-5fc79944c80c",
+              "index": 2,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "7b8d2c9d-d9f6-4c44-aaad-1f134ead6fce",
+          "identifier": [
+            "V529"
+          ],
+          "name": "Honey Play Box Cupid"
         }
       ],
       "defaults": {
@@ -6637,7 +6698,9 @@
               "J-Ping",
               "J-Paean",
               "J-Mega",
-              "J-Pyrra"
+              "J-Pyrra",
+              "J-Pylon",
+              "J-PYLON"
             ],
             "services": {
               "0000ffa0-0000-1000-8000-00805f9b34fb": {
@@ -9160,6 +9223,40 @@
             "J-Petalwish3"
           ],
           "name": "JoyHub Petalwish 3"
+        },
+        {
+          "features": [
+            {
+              "id": "54e9f25b-f9bb-49c6-a466-20b4385c64f9",
+              "index": 0,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            },
+            {
+              "id": "63d72cb2-7cb3-44a0-b833-68a78debd6dd",
+              "index": 1,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    255
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "f89d0f2b-b48d-4811-9156-3884400e14fc",
+          "identifier": [
+            "J-Pylon",
+            "J-PYLON"
+          ],
+          "name": "JoyHub Pylon"
         },
         {
           "features": [
@@ -24518,7 +24615,8 @@
               "Iker Neo",
               "VA617A-3",
               "VA617A-4",
-              "ST462A"
+              "ST462A",
+              "Klitty"
             ],
             "services": {
               "0000ffe0-0000-1000-8000-00805f9b34fb": {
@@ -24691,7 +24789,8 @@
           ],
           "id": "62e5336b-bb9e-4528-9310-5a524c76b779",
           "identifier": [
-            "ST462A"
+            "ST462A",
+            "Klitty"
           ],
           "name": "Svakom Klitty"
         }

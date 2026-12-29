@@ -538,6 +538,37 @@ configurations:
               - Read
         index: 2
     id: c1f4ccbe-bd43-464a-8558-60bec96fce77
+  - identifier:
+      - V529
+    name: Honey Play Box Cupid
+    features:
+      - description: Vibrator 1
+        id: 1756fa3b-889b-482d-992b-22c44a491886
+        output:
+          vibrate:
+            value:
+              - 0
+              - 100
+        index: 0
+      - description: Vibrator 2
+        id: 3ac8c355-9dfb-4ddb-9c82-8b5ee57ab03c
+        output:
+          vibrate:
+            value:
+              - 0
+              - 100
+        index: 1
+      - description: Battery Level
+        id: 05c6eda0-c806-44fe-a920-5fc79944c80c
+        input:
+          battery:
+            value:
+              - - 0
+                - 100
+            command:
+              - Read
+        index: 2
+    id: 7b8d2c9d-d9f6-4c44-aaad-1f134ead6fce
 communication:
   - btle:
       names:
@@ -563,6 +594,7 @@ communication:
         - AP-22-892
         - HPB-S302
         - HPB-501
+        - V529
       services:
         0000ff12-0000-1000-8000-00805f9b34fb:
           tx: 0000ff03-0000-1000-8000-00805f9b34fb
