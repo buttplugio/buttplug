@@ -1,0 +1,52 @@
+devices:
+  - identifier:
+      name: "Orbit"
+    expected_name: "Arcwave Orbit"
+device_init:
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0x0f, 0x1a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04]
+            write_with_response: false
+device_commands:
+  - !Messages
+      device_index: 0
+      messages:
+        - !Rotate
+          - Index: 0
+            Speed: 0.5
+            Clockwise: true
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0x0f, 0x1a, 0x0f, 0x00, 0x00, 0x00, 0x00, 0x01]
+            write_with_response: false
+  - !Messages
+      device_index: 0
+      messages:
+        - !Rotate
+          - Index: 0
+            Speed: 1.0
+            Clockwise: false
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0x0f, 0x1a, 0x1e, 0x00, 0x00, 0x00, 0x00, 0x02]
+            write_with_response: false
+  - !Messages
+      device_index: 0
+      messages:
+        - !Stop
+  - !Commands
+      device_index: 0
+      commands:
+        - !Write
+            endpoint: tx
+            data: [0x0f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
+            write_with_response: false
