@@ -28,16 +28,16 @@ use buttplug_server_device_config::{
 use futures::FutureExt;
 use futures_util::future::BoxFuture;
 use md5::{Digest, Md5};
-use std::time::Instant;
 use std::{
   sync::{
     Arc,
+    Mutex,
     atomic::{AtomicU8, Ordering},
   },
-  time::Duration,
+  time::{Duration, Instant},
 };
 use tokio::select;
-use tokio::sync::RwLock;
+use tokio_util::sync::CancellationToken;
 use uuid::{Uuid, uuid};
 
 const HONEY_PLAYBOX_KEEPALIVE_INTERVAL: u64 = 100;
@@ -149,7 +149,14 @@ pub struct HoneyPlayBox {
   random_key: [u8; 16],
   last_command: Arc<Vec<AtomicU8>>,
   packet_id: Arc<AtomicU8>,
-  last_send: Arc<RwLock<Instant>>,
+  last_send: Arc<Mutex<Instant>>,
+  keepalive_token: CancellationToken,
+}
+
+impl Drop for HoneyPlayBox {
+  fn drop(&mut self) {
+    self.keepalive_token.cancel();
+  }
 }
 
 async fn hpb_keepalive(
@@ -157,14 +164,27 @@ async fn hpb_keepalive(
   random_key: [u8; 16],
   last_command: Arc<Vec<AtomicU8>>,
   packet_id: Arc<AtomicU8>,
-  last_send: Arc<RwLock<Instant>>,
+  last_send: Arc<Mutex<Instant>>,
+  token: CancellationToken,
 ) {
   loop {
-    {
-      if let Ok(mut last_time) = last_send.try_write()
-        && last_time.elapsed().as_millis() >= HONEY_PLAYBOX_KEEPALIVE_DELAY as u128
-      {
-        *last_time = Instant::now();
+    select! {
+      _ = token.cancelled() => {
+        return;
+      }
+      _ = async_manager::sleep(Duration::from_millis(HONEY_PLAYBOX_KEEPALIVE_INTERVAL)) => {
+        let should_send = {
+          let mut last_time = last_send.lock().expect("HoneyPlayBox last_send lock poisoned");
+          if last_time.elapsed().as_millis() >= HONEY_PLAYBOX_KEEPALIVE_DELAY as u128 {
+            *last_time = Instant::now();
+            true
+          } else {
+            false
+          }
+        };
+        if !should_send {
+          continue;
+        }
         let mut groups = vec![];
         for i in 0..last_command.len() {
           groups.push(VibrateGroup {
@@ -178,16 +198,8 @@ async fn hpb_keepalive(
 
         let payload = build_vibrate_data(&random_key, &groups)
           .map_err(|e| ButtplugDeviceError::ProtocolSpecificError("HoneyPlayBox".into(), e));
-        packet_id.store(
-          packet_id.load(Ordering::Relaxed).wrapping_add(1),
-          Ordering::Relaxed,
-        );
-        let data = FrameCodec::build_frame(
-          0xB1,
-          0x03,
-          &payload.unwrap(),
-          packet_id.load(Ordering::Relaxed),
-        );
+        let next_packet_id = packet_id.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
+        let data = FrameCodec::build_frame(0xB1, 0x03, &payload.unwrap(), next_packet_id);
 
         trace!("HoneyPlayBox: sending keepalive");
         if device
@@ -204,7 +216,6 @@ async fn hpb_keepalive(
         }
       }
     }
-    async_manager::sleep(Duration::from_millis(HONEY_PLAYBOX_KEEPALIVE_INTERVAL)).await;
   }
 }
 
@@ -216,7 +227,8 @@ impl HoneyPlayBox {
         .collect::<Vec<AtomicU8>>(),
     );
     let packet_id = Arc::new(AtomicU8::new(count));
-    let last_send = Arc::new(RwLock::new(Instant::now()));
+    let last_send = Arc::new(Mutex::new(Instant::now()));
+    let keepalive_token = CancellationToken::new();
     buttplug_core::spawn!(
       "HoneyPlayboxKeepalive",
       hpb_keepalive(
@@ -225,6 +237,7 @@ impl HoneyPlayBox {
         last_command.clone(),
         packet_id.clone(),
         last_send.clone(),
+        keepalive_token.clone(),
       )
     );
 
@@ -233,6 +246,7 @@ impl HoneyPlayBox {
       last_command,
       packet_id,
       last_send,
+      keepalive_token,
     }
   }
 
@@ -241,13 +255,9 @@ impl HoneyPlayBox {
     feature_index: u32,
     speed: u32,
   ) -> Result<Vec<HardwareCommand>, ButtplugDeviceError> {
-    // Best effort last command time update
-    let last_send = self.last_send.clone();
-    buttplug_core::spawn!("HoneyPlaybox last send update", async move {
-      if let Ok(mut last_time) = last_send.try_write() {
-        *last_time = Instant::now();
-      }
-    });
+    if let Ok(mut last_time) = self.last_send.lock() {
+      *last_time = Instant::now();
+    }
 
     self.last_command[feature_index as usize].store(speed as u8, Ordering::Relaxed);
     let mut groups = vec![];
@@ -263,12 +273,11 @@ impl HoneyPlayBox {
 
     let payload = build_vibrate_data(&self.random_key, &groups)
       .map_err(|e| ButtplugDeviceError::ProtocolSpecificError("HoneyPlayBox".into(), e))?;
-    self.packet_id.store(
-      self.packet_id.load(Ordering::Relaxed).wrapping_add(1),
-      Ordering::Relaxed,
-    );
-    let data =
-      FrameCodec::build_frame(0xB1, 0x03, &payload, self.packet_id.load(Ordering::Relaxed));
+    let next_packet_id = self
+      .packet_id
+      .fetch_add(1, Ordering::Relaxed)
+      .wrapping_add(1);
+    let data = FrameCodec::build_frame(0xB1, 0x03, &payload, next_packet_id);
 
     Ok(vec![
       HardwareWriteCmd::new(&[HONEY_PLAYBOX_PROTOCOL_UUID], Endpoint::Tx, data, true).into(),
