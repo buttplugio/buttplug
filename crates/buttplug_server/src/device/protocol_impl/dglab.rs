@@ -169,7 +169,7 @@ impl ProtocolHandler for DGLab {
     feature_id: Uuid,
     _sensor_type: InputType,
   ) -> BoxFuture<'_, Result<(), ButtplugDeviceError>> {
-    let sensors = self.subscribed_sensors.load(Ordering::Relaxed);
+    let sensors = self.subscribed_sensors.load(Ordering::Acquire);
     if (sensors & (1 << feature_index as u8)) > 0 {
       debug!("DGLab already subscribed, skipping");
       return future::ready(Ok(())).boxed();
@@ -185,6 +185,9 @@ impl ProtocolHandler for DGLab {
         device
           .subscribe(&HardwareSubscribeCmd::new(feature_id, Endpoint::Rx))
           .await?;
+      }
+      stream_sensors.fetch_or(1 << feature_index, Ordering::AcqRel);
+      if sensors == 0 {
         let sender = self.event_stream.clone();
         let mut hardware_stream = device.event_stream();
         let stream_sensors = stream_sensors.clone();
@@ -202,7 +205,7 @@ impl ProtocolHandler for DGLab {
               }
               Err(RecvError::Closed) => break,
             };
-            let subscribed_sensors = stream_sensors.load(Ordering::Relaxed);
+            let subscribed_sensors = stream_sensors.load(Ordering::Acquire);
             // If we have no receivers or this subscription has ended, quit.
             if sender.receiver_count() == 0
               || subscribed_sensors == 0
@@ -244,10 +247,6 @@ impl ProtocolHandler for DGLab {
           }
         });
       }
-      stream_sensors.store(
-        stream_sensors.load(Ordering::Relaxed) | (1 << feature_index),
-        Ordering::Relaxed,
-      );
       Ok(())
     }
     .boxed()
@@ -260,22 +259,18 @@ impl ProtocolHandler for DGLab {
     feature_id: Uuid,
     _sensor_type: InputType,
   ) -> BoxFuture<'_, Result<(), ButtplugDeviceError>> {
-    let sensors = self.subscribed_sensors.load(Ordering::Relaxed);
+    let sensors = self.subscribed_sensors.load(Ordering::Acquire);
     if (sensors & (1 << feature_index as u8)) == 0 {
       return future::ready(Ok(())).boxed();
     }
     let sensors = self.subscribed_sensors.clone();
     let subscription_epoch = self.subscription_epoch.clone();
     async move {
-      // If we have no sensors we're currently subscribed to, we'll need to bring up our BLE
-      // characteristic subscription.
-      info!("Sensor before: {}", sensors.load(Ordering::Relaxed));
-      sensors.store(
-        sensors.load(Ordering::Relaxed) & !(1 << feature_index),
-        Ordering::Relaxed,
-      );
-      info!("Sensor after: {}", sensors.load(Ordering::Relaxed));
-      if sensors.load(Ordering::Relaxed) == 0 {
+      let prev = sensors.fetch_and(!(1 << feature_index), Ordering::AcqRel);
+      let remaining = prev & !(1 << feature_index);
+      info!("Sensor before: {}", prev);
+      info!("Sensor after: {}", remaining);
+      if remaining == 0 {
         subscription_epoch.fetch_add(1, Ordering::SeqCst);
         device
           .unsubscribe(&HardwareUnsubscribeCmd::new(feature_id, Endpoint::Rx))
@@ -300,6 +295,8 @@ mod tests {
 
   struct PressureHardware {
     events: broadcast::Sender<HardwareEvent>,
+    initial_notification: Option<HardwareEvent>,
+    subscribed_sensors_on_listen: Option<(Arc<AtomicU8>, Arc<AtomicU8>)>,
   }
 
   impl HardwareInternal for PressureHardware {
@@ -308,7 +305,17 @@ mod tests {
     }
 
     fn event_stream(&self) -> broadcast::Receiver<HardwareEvent> {
-      self.events.subscribe()
+      if let Some((subscribed_sensors, observed)) = &self.subscribed_sensors_on_listen {
+        observed.store(
+          subscribed_sensors.load(Ordering::Acquire),
+          Ordering::Release,
+        );
+      }
+      let rx = self.events.subscribe();
+      if let Some(event) = &self.initial_notification {
+        let _ = self.events.send(event.clone());
+      }
+      rx
     }
 
     fn read_value(
@@ -351,6 +358,8 @@ mod tests {
       false,
       Box::new(PressureHardware {
         events: events.clone(),
+        initial_notification: None,
+        subscribed_sensors_on_listen: None,
       }),
     ));
     let handler = DGLab::default();
@@ -397,6 +406,83 @@ mod tests {
         .await
         .is_err(),
       "an old listener must not emit a second reading"
+    );
+  }
+
+  #[tokio::test]
+  async fn immediate_notification_on_subscribe_is_not_dropped() {
+    let mut initial = vec![0xD0; 10];
+    initial[8..10].copy_from_slice(&15i16.to_le_bytes());
+    let (events, _) = broadcast::channel(16);
+    let handler = DGLab::default();
+    let observed_mask = Arc::new(AtomicU8::new(0));
+    let hardware = Arc::new(Hardware::new(
+      "DGLab Civet",
+      "test-address",
+      &[Endpoint::Rx],
+      &None,
+      false,
+      Box::new(PressureHardware {
+        events: events.clone(),
+        initial_notification: Some(HardwareEvent::Notification(
+          "test-address".to_owned(),
+          Endpoint::Rx,
+          initial,
+        )),
+        subscribed_sensors_on_listen: Some((
+          handler.subscribed_sensors.clone(),
+          observed_mask.clone(),
+        )),
+      }),
+    ));
+    let mut readings = handler.event_stream();
+    let feature_id = Uuid::new_v4();
+
+    handler
+      .handle_input_subscribe_cmd(1, hardware, 0, feature_id, InputType::Pressure)
+      .await
+      .expect("subscription should succeed");
+
+    assert_ne!(
+      observed_mask.load(Ordering::Acquire) & (1 << 0),
+      0,
+      "subscribed bit must be set before spawning the listener"
+    );
+
+    let first = tokio::time::timeout(Duration::from_secs(1), readings.next())
+      .await
+      .expect("initial pressure reading should arrive")
+      .expect("event stream should remain open");
+    assert_eq!(
+      first,
+      ButtplugServerDeviceMessage::SensorReading(InputReadingV4::new(
+        1,
+        0,
+        buttplug_core::message::InputTypeReading::Pressure(InputValue::new(150)),
+      ))
+    );
+
+    let mut follow_up = vec![0xD0; 10];
+    follow_up[8..10].copy_from_slice(&30i16.to_le_bytes());
+    events
+      .send(HardwareEvent::Notification(
+        "test-address".to_owned(),
+        Endpoint::Rx,
+        follow_up,
+      ))
+      .expect("listener should stay alive after initial notification");
+
+    let second = tokio::time::timeout(Duration::from_secs(1), readings.next())
+      .await
+      .expect("follow-up pressure reading should arrive")
+      .expect("event stream should remain open");
+    assert_eq!(
+      second,
+      ButtplugServerDeviceMessage::SensorReading(InputReadingV4::new(
+        1,
+        0,
+        buttplug_core::message::InputTypeReading::Pressure(InputValue::new(300)),
+      ))
     );
   }
 }
