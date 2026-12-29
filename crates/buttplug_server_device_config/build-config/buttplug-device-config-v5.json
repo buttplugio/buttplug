@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 94
+    "minor": 95
   },
   "protocols": {
     "activejoy": {
@@ -1725,6 +1725,7 @@
               "YXSJ",
               "K128",
               "CD16",
+              "G192",
               "G317",
               "G312",
               "G302",
@@ -2244,6 +2245,46 @@
             "CD16"
           ],
           "name": "Adorime Panty Vibrator"
+        },
+        {
+          "features": [
+            {
+              "description": "oscillate",
+              "id": "70815ed0-56eb-4ec4-9255-111062607c4a",
+              "index": 0,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    100
+                  ]
+                }
+              }
+            },
+            {
+              "description": "battery Level",
+              "id": "98a6bd68-8ff5-4df8-a89d-a702f1b51a73",
+              "index": 1,
+              "input": {
+                "battery": {
+                  "command": [
+                    "Read"
+                  ],
+                  "value": [
+                    [
+                      0,
+                      100
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "dbb7105b-0d9f-409e-944e-53c23b451dd5",
+          "identifier": [
+            "G192"
+          ],
+          "name": "Galaku GK-Cyber"
         },
         {
           "features": [

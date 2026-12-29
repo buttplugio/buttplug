@@ -289,6 +289,29 @@ configurations:
     - CD16
   name: Adorime Panty Vibrator
   id: 103cfcd7-e87b-4684-bba6-6662dfffa83b
+- identifier:
+  - G192
+  name: Galaku GK-Cyber
+  features:
+  - description: oscillate
+    id: 70815ed0-56eb-4ec4-9255-111062607c4a
+    output:
+      oscillate:
+        value:
+        - 0
+        - 100
+    index: 0
+  - description: battery Level
+    id: 98a6bd68-8ff5-4df8-a89d-a702f1b51a73
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
+  id: dbb7105b-0d9f-409e-944e-53c23b451dd5
 # Type 1
 - identifier:
   - G317
@@ -1749,6 +1772,7 @@ communication:
     - YXSJ # Adorime Cock Ring
     - K128 # Galaku F1
     - CD16 # Adorime Panty Vibrator
+    - G192 # Galaku GK-Cyber
     # Type 1
     - G317
     - G312
