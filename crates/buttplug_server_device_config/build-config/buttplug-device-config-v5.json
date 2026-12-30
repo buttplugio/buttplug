@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 97
+    "minor": 99
   },
   "protocols": {
     "activejoy": {
@@ -25680,7 +25680,8 @@
               "VA617A-3",
               "VA617A-4",
               "ST462A",
-              "Klitty"
+              "Klitty",
+              "Fingerella"
             ],
             "services": {
               "0000ffe0-0000-1000-8000-00805f9b34fb": {
@@ -25857,6 +25858,51 @@
             "Klitty"
           ],
           "name": "Svakom Klitty"
+        },
+        {
+          "features": [
+            {
+              "id": "ea9a7397-df35-4948-9936-fb61102d88c3",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            },
+            {
+              "id": "2ef78788-4d44-49b7-9b6b-11ffa8a1dcbb",
+              "index": 2,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            },
+            {
+              "id": "e71148ec-41f9-4e51-9f79-8178e48a9aca",
+              "index": 3,
+              "output": {
+                "led": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "422ee3eb-75d9-4b70-8023-bdcdeabaaa91",
+          "identifier": [
+            "Fingerella"
+          ],
+          "name": "Svakom Fingerella"
         }
       ],
       "defaults": {

@@ -107,6 +107,32 @@ configurations:
         - 10
     index: 2
   id: 62e5336b-bb9e-4528-9310-5a524c76b779
+- identifier:
+    - Fingerella
+  name: Svakom Fingerella
+  features:
+    - id: ea9a7397-df35-4948-9936-fb61102d88c3
+      output:
+        vibrate:
+          value:
+            - 0
+            - 10
+      index: 0
+    - id: 2ef78788-4d44-49b7-9b6b-11ffa8a1dcbb
+      output:
+        vibrate:
+          value:
+            - 0
+            - 10
+      index: 2
+    - id: e71148ec-41f9-4e51-9f79-8178e48a9aca
+      output:
+        led:
+          value:
+            - 0
+            - 10
+      index: 3
+  id: 422ee3eb-75d9-4b70-8023-bdcdeabaaa91
 communication:
 - btle:
     names:
@@ -118,6 +144,7 @@ communication:
     - VA617A-4
     - ST462A
     - Klitty
+    - Fingerella
     services:
       0000ffe0-0000-1000-8000-00805f9b34fb:
         tx: 0000ffe1-0000-1000-8000-00805f9b34fb
