@@ -109,10 +109,23 @@ impl ProtocolInitializer for LeloHarmonyInitializer {
   }
 }
 
-#[derive(Default)]
-pub struct LeloHarmony {}
+pub struct LeloHarmony {
+  tx_endpoint: Endpoint,
+}
+
+impl Default for LeloHarmony {
+  fn default() -> Self {
+    Self {
+      tx_endpoint: Endpoint::Tx,
+    }
+  }
+}
 
 impl LeloHarmony {
+  pub fn new(tx_endpoint: Endpoint) -> Self {
+    Self { tx_endpoint }
+  }
+
   fn handle_input_cmd(
     &self,
     feature_index: u32,
@@ -122,7 +135,7 @@ impl LeloHarmony {
     Ok(vec![
       HardwareWriteCmd::new(
         &[feature_id],
-        Endpoint::Tx,
+        self.tx_endpoint,
         vec![
           0x0a,
           0x12,

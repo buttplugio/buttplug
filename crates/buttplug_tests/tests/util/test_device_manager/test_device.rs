@@ -57,6 +57,7 @@ pub struct TestHardwareConnector {
   specifier: ProtocolCommunicationSpecifier,
   hardware: Option<TestDevice>,
   sdl_selection: Option<String>,
+  allowed_endpoints: Option<Vec<Endpoint>>,
 }
 
 impl TestHardwareConnector {
@@ -66,11 +67,17 @@ impl TestHardwareConnector {
       specifier,
       hardware: Some(hardware),
       sdl_selection: None,
+      allowed_endpoints: None,
     }
   }
 
   pub fn with_sdl_selection(mut self, selection: Option<String>) -> Self {
     self.sdl_selection = selection;
+    self
+  }
+
+  pub fn with_endpoints(mut self, endpoints: Option<Vec<Endpoint>>) -> Self {
+    self.allowed_endpoints = endpoints;
     self
   }
 }
@@ -93,6 +100,7 @@ impl HardwareConnector for TestHardwareConnector {
     Ok(Box::new(TestHardwareSpecializer::new(
       self.hardware.take().expect("Test"),
       self.sdl_selection.take(),
+      self.allowed_endpoints.take(),
     )))
   }
 }
@@ -100,13 +108,19 @@ impl HardwareConnector for TestHardwareConnector {
 pub struct TestHardwareSpecializer {
   hardware: Option<TestDevice>,
   sdl_selection: Option<String>,
+  allowed_endpoints: Option<Vec<Endpoint>>,
 }
 
 impl TestHardwareSpecializer {
-  fn new(hardware: TestDevice, sdl_selection: Option<String>) -> Self {
+  fn new(
+    hardware: TestDevice,
+    sdl_selection: Option<String>,
+    allowed_endpoints: Option<Vec<Endpoint>>,
+  ) -> Self {
     Self {
       hardware: Some(hardware),
       sdl_selection,
+      allowed_endpoints,
     }
   }
 }
@@ -126,8 +140,14 @@ impl HardwareSpecializer for TestHardwareSpecializer {
     {
       for endpoint_map in btle.services().values() {
         for endpoint in endpoint_map.keys() {
-          device.add_endpoint(endpoint);
-          endpoints.push(*endpoint);
+          if self
+            .allowed_endpoints
+            .as_ref()
+            .is_none_or(|allowed| allowed.contains(endpoint))
+          {
+            device.add_endpoint(endpoint);
+            endpoints.push(*endpoint);
+          }
         }
       }
     } else if let Some(ProtocolCommunicationSpecifier::SdlGamepad(_)) = specifiers

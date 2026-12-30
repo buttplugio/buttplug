@@ -69,20 +69,17 @@ impl ProtocolInitializer for LeloF1sV2Initializer {
         sec_endpoint,
       ))
       .await?;
-    let noauth: Vec<u8> = vec![0; 8];
-    let authed: Vec<u8> = vec![1, 0, 0, 0, 0, 0, 0, 0];
-
     loop {
       let event = event_receiver.recv().await;
       if let Ok(HardwareEvent::Notification(_, _, n)) = event {
-        if n.eq(&noauth) {
+        if n.iter().all(|b| *b == 0u8) {
           info!(
             "Lelo F1s V2 isn't authorised: Tap the device's power button to complete connection."
           )
-        } else if n.eq(&authed) {
+        } else if !n.is_empty() && n[0] == 1u8 && n[1..].iter().all(|b| *b == 0u8) {
           debug!("Lelo F1s V2 is authorised!");
           if use_harmony {
-            return Ok(Arc::new(LeloHarmony::default()));
+            return Ok(Arc::new(LeloHarmony::new(Endpoint::TxVibrate)));
           } else {
             return Ok(Arc::new(LeloF1s::new(true)));
           }

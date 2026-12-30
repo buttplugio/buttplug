@@ -22,6 +22,7 @@ use buttplug_server::device::hardware::communication::{
 };
 use buttplug_server_device_config::{
   BluetoothLESpecifier,
+  Endpoint,
   ProtocolCommunicationSpecifier,
   SdlGamepadSpecifier,
 };
@@ -56,6 +57,8 @@ pub struct TestDeviceIdentifier {
   address: String,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   sdl_selection: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  endpoints: Option<Vec<Endpoint>>,
 }
 
 impl TestDeviceIdentifier {
@@ -67,6 +70,7 @@ impl TestDeviceIdentifier {
       name: name.to_owned(),
       address,
       sdl_selection: None,
+      endpoints: None,
     }
   }
 
@@ -155,6 +159,7 @@ fn new_uninitialized_ble_test_device(
   let hardware = TestDevice::new(&identifier.name, &address, device_channel, fail_disconnect);
   TestHardwareConnector::new(specifier, hardware)
     .with_sdl_selection(identifier.sdl_selection.clone())
+    .with_endpoints(identifier.endpoints.clone())
 }
 
 pub struct TestDeviceCommunicationManager {

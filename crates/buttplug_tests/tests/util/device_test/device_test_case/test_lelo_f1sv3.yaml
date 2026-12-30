@@ -1,6 +1,10 @@
 devices:
   - identifier:
       name: "F1SV3"
+      endpoints:
+        - tx
+        - txvibrate
+        - generic0
     expected_name: "Lelo F1s V3"
 device_init:
   # Initialization
@@ -8,35 +12,35 @@ device_init:
     device_index: 0
     commands:
       - !Subscribe
-        endpoint: whitelist
+        endpoint: generic0
   - !Events
     device_index: 0
     events:
       - !Notifications
-        - endpoint: whitelist
+        - endpoint: generic0
           data: [0,0,0,0,0,0,0,0]
   - !Events
     device_index: 0
     events:
       - !Notifications
-        - endpoint: whitelist
+        - endpoint: generic0
           data: [1,2,3,4,5,6,8]
   - !Commands
     device_index: 0
     commands:
       - !Unsubscribe
-        endpoint: whitelist
+        endpoint: generic0
       - !Write
-        endpoint: whitelist
+        endpoint: generic0
         data: [1,2,3,4,5,6,8]
         write_with_response: true
       - !Subscribe
-        endpoint: whitelist
+        endpoint: generic0
   - !Events
     device_index: 0
     events:
       - !Notifications
-        - endpoint: whitelist
+        - endpoint: generic0
           data: [0x01, 0, 0, 0, 0, 0, 0, 0]
 device_commands:
   - !Messages
@@ -49,7 +53,7 @@ device_commands:
       device_index: 0
       commands:
         - !Write
-            endpoint: tx
+            endpoint: txvibrate
             data: [0x0a, 0x12, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x32, 0x00]
             write_with_response: false
   - !Messages
@@ -64,11 +68,11 @@ device_commands:
       device_index: 0
       commands:
         - !Write
-            endpoint: tx
+            endpoint: txvibrate
             data: [0x0a, 0x12, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x4b, 0x00]
             write_with_response: false
         - !Write
-            endpoint: tx
+            endpoint: txvibrate
             data: [0x0a, 0x12, 0x02, 0x08, 0x00, 0x00, 0x00, 0x00, 0x32, 0x00]
             write_with_response: false
   - !Messages
@@ -79,10 +83,10 @@ device_commands:
       device_index: 0
       commands:
         - !Write
-            endpoint: tx
+            endpoint: txvibrate
             data: [0x0a, 0x12, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
             write_with_response: false
         - !Write
-            endpoint: tx
+            endpoint: txvibrate
             data: [0x0a, 0x12, 0x02, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
             write_with_response: false

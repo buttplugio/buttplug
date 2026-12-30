@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 95
+    "minor": 96
   },
   "protocols": {
     "activejoy": {
@@ -13452,7 +13452,8 @@
           "btle": {
             "names": [
               "F1SV2A",
-              "F1SV2X"
+              "F1SV2X",
+              "F1SV3"
             ],
             "services": {
               "0000fff0-0000-1000-8000-00805f9b34fb": {
@@ -13474,6 +13475,13 @@
             "F1SV2X"
           ],
           "name": "Lelo F1s V2"
+        },
+        {
+          "id": "36adf7ce-98bf-4fad-b916-b44d20a5d9e1",
+          "identifier": [
+            "F1SV3"
+          ],
+          "name": "Lelo F1s V3"
         }
       ],
       "defaults": {
@@ -13527,8 +13535,7 @@
               "SURFER2",
               "SURFER Originals",
               "F2",
-              "Boomerang",
-              "F1SV3"
+              "Boomerang"
             ],
             "services": {
               "0000fff0-0000-1000-8000-00805f9b34fb": {
@@ -13788,13 +13795,6 @@
             "Boomerang"
           ],
           "name": "Lelo Boomerang"
-        },
-        {
-          "id": "36adf7ce-98bf-4fad-b916-b44d20a5d9e1",
-          "identifier": [
-            "F1SV3"
-          ],
-          "name": "Lelo F1s V3"
         }
       ],
       "defaults": {
