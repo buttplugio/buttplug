@@ -42,6 +42,40 @@ struct PeripheralInfo {
   services: Vec<Uuid>,
 }
 
+fn handle_central_event(
+  event: CentralEvent,
+  tried_addresses: &mut Vec<PeripheralInfo>,
+) -> Option<PeripheralId> {
+  match event {
+    CentralEvent::DeviceDiscovered(peripheral_id)
+    | CentralEvent::DeviceUpdated(peripheral_id)
+    | CentralEvent::ManufacturerDataAdvertisement {
+      id: peripheral_id, ..
+    }
+    | CentralEvent::ServicesAdvertisement {
+      id: peripheral_id, ..
+    } => Some(peripheral_id),
+    CentralEvent::ServiceDataAdvertisement {
+      id: peripheral_id, ..
+    }
+    | CentralEvent::RssiUpdate {
+      id: peripheral_id, ..
+    } => (!tried_addresses
+      .iter()
+      .any(|info| info.peripheral_id == peripheral_id))
+    .then_some(peripheral_id),
+    CentralEvent::DeviceDisconnected(peripheral_id) => {
+      debug!("BTLEPlug Device disconnected: {:?}", peripheral_id);
+      tried_addresses.retain(|info| info.peripheral_id != peripheral_id);
+      None
+    }
+    event => {
+      trace!("Unhandled btleplug central event: {:?}", event);
+      None
+    }
+  }
+}
+
 pub struct BtleplugAdapterTask {
   event_sender: Sender<HardwareCommunicationManagerEvent>,
   command_receiver: Receiver<BtleplugAdapterCommand>,
@@ -237,17 +271,8 @@ impl BtleplugAdapterTask {
       select! {
         event = event_fut => {
             if let Some(event) = event {
-              match event {
-                CentralEvent::DeviceDiscovered(peripheral_id) | CentralEvent::DeviceUpdated(peripheral_id) => {
-                  self.maybe_add_peripheral(&peripheral_id, &adapter, &mut tried_addresses).await;
-                }
-                CentralEvent::DeviceDisconnected(peripheral_id) => {
-                  debug!("BTLEPlug Device disconnected: {:?}", peripheral_id);
-                  tried_addresses.retain(|info| info.peripheral_id != peripheral_id);
-                }
-                event => {
-                  trace!("Unhandled btleplug central event: {:?}", event)
-                }
+              if let Some(peripheral_id) = handle_central_event(event, &mut tried_addresses) {
+                self.maybe_add_peripheral(&peripheral_id, &adapter, &mut tried_addresses).await;
               }
             } else {
               error!("Event stream closed. Exiting loop.");
@@ -276,5 +301,181 @@ impl BtleplugAdapterTask {
         }
       }
     }
+  }
+}
+
+#[cfg(all(test, any(target_os = "macos", target_os = "windows")))]
+mod tests {
+  use super::*;
+  use btleplug::api::CentralState;
+
+  fn test_peripheral_id(value: u8) -> PeripheralId {
+    #[cfg(target_os = "macos")]
+    {
+      PeripheralId::from(Uuid::from_u128(value as u128))
+    }
+    #[cfg(target_os = "windows")]
+    {
+      PeripheralId::from(btleplug::api::BDAddr::from([0, 0, 0, 0, 0, value]))
+    }
+  }
+
+  fn test_peripheral_info(id: PeripheralId) -> PeripheralInfo {
+    PeripheralInfo {
+      name: Some("LVS-Edge".to_owned()),
+      peripheral_id: id,
+      manufacturer_data: HashMap::new(),
+      services: vec![],
+    }
+  }
+
+  #[test]
+  fn advertisement_events_trigger_check_after_disconnect() {
+    let id = test_peripheral_id(1);
+    let other_id = test_peripheral_id(2);
+    let mut tried = vec![
+      test_peripheral_info(id.clone()),
+      test_peripheral_info(other_id.clone()),
+    ];
+
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::RssiUpdate {
+          id: id.clone(),
+          rssi: -50,
+        },
+        &mut tried
+      ),
+      None
+    );
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::ServiceDataAdvertisement {
+          id: id.clone(),
+          service_data: HashMap::new(),
+        },
+        &mut tried
+      ),
+      None
+    );
+
+    assert_eq!(
+      handle_central_event(CentralEvent::DeviceDisconnected(id.clone()), &mut tried),
+      None
+    );
+    assert_eq!(tried.len(), 1);
+    assert_eq!(tried[0].peripheral_id, other_id);
+
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::RssiUpdate {
+          id: id.clone(),
+          rssi: -45,
+        },
+        &mut tried
+      ),
+      Some(id.clone())
+    );
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::ServiceDataAdvertisement {
+          id: id.clone(),
+          service_data: HashMap::new(),
+        },
+        &mut tried
+      ),
+      Some(id.clone())
+    );
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::ManufacturerDataAdvertisement {
+          id: id.clone(),
+          manufacturer_data: HashMap::new(),
+        },
+        &mut tried
+      ),
+      Some(id.clone())
+    );
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::ServicesAdvertisement {
+          id: id.clone(),
+          services: vec![],
+        },
+        &mut tried
+      ),
+      Some(id)
+    );
+  }
+
+  #[test]
+  fn discovery_and_property_events_always_trigger_check() {
+    let id = test_peripheral_id(1);
+    let mut tried = vec![test_peripheral_info(id.clone())];
+
+    assert_eq!(
+      handle_central_event(CentralEvent::DeviceDiscovered(id.clone()), &mut tried),
+      Some(id.clone())
+    );
+    assert_eq!(
+      handle_central_event(CentralEvent::DeviceUpdated(id.clone()), &mut tried),
+      Some(id.clone())
+    );
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::ManufacturerDataAdvertisement {
+          id: id.clone(),
+          manufacturer_data: HashMap::new(),
+        },
+        &mut tried
+      ),
+      Some(id.clone())
+    );
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::ServicesAdvertisement {
+          id: id.clone(),
+          services: vec![],
+        },
+        &mut tried
+      ),
+      Some(id)
+    );
+  }
+
+  #[test]
+  fn non_advertisement_events_are_ignored() {
+    let id = test_peripheral_id(1);
+    let mut tried = vec![];
+
+    assert_eq!(
+      handle_central_event(CentralEvent::DeviceConnected(id), &mut tried),
+      None
+    );
+    assert_eq!(
+      handle_central_event(
+        CentralEvent::StateUpdate(CentralState::PoweredOn),
+        &mut tried
+      ),
+      None
+    );
+  }
+
+  #[test]
+  fn disconnect_removes_all_entries_for_peripheral() {
+    let id = test_peripheral_id(1);
+    let other_id = test_peripheral_id(2);
+    let mut second_info = test_peripheral_info(id.clone());
+    second_info.name = Some("LVS-Edge-2".to_owned());
+    let mut tried = vec![
+      test_peripheral_info(id.clone()),
+      second_info,
+      test_peripheral_info(other_id.clone()),
+    ];
+
+    handle_central_event(CentralEvent::DeviceDisconnected(id), &mut tried);
+
+    assert_eq!(tried.len(), 1);
+    assert_eq!(tried[0].peripheral_id, other_id);
   }
 }
