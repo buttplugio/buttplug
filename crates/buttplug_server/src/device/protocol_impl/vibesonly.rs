@@ -195,7 +195,7 @@ impl ProtocolInitializer for VibesOnlyInitializer {
         &[VIBESONLY_PROTOCOL_UUID],
         Endpoint::Tx,
         command("Auth:ABCD1234;"),
-        false,
+        true,
       ))
       .await?;
     info!("VibesOnly initial Auth sent (write-without-response)");
@@ -240,7 +240,7 @@ impl ProtocolInitializer for VibesOnlyInitializer {
                 &[VIBESONLY_PROTOCOL_UUID],
                 Endpoint::Tx,
                 command(&format!("Auth:{response};")),
-                false,
+                true,
               ))
               .await?;
           } else {
@@ -279,7 +279,7 @@ impl ProtocolInitializer for VibesOnlyInitializer {
               &[VIBESONLY_PROTOCOL_UUID],
               Endpoint::Tx,
               command("Auth:ABCD1234;"),
-              false,
+              true,
             ))
             .await?;
           deadline = Instant::now() + VIBESONLY_AUTH_TIMEOUT;
@@ -327,7 +327,7 @@ impl ProtocolHandler for VibesOnly {
     };
 
     Ok(vec![
-      HardwareWriteCmd::new(&[feature_id], Endpoint::Tx, payload, false).into(),
+      HardwareWriteCmd::new(&[feature_id], Endpoint::Tx, payload, true).into(),
     ])
   }
 
@@ -338,7 +338,7 @@ impl ProtocolHandler for VibesOnly {
     level: u32,
   ) -> Result<Vec<HardwareCommand>, ButtplugDeviceError> {
     Ok(vec![
-      HardwareWriteCmd::new(&[feature_id], Endpoint::Tx, light_command(level > 0), false).into(),
+      HardwareWriteCmd::new(&[feature_id], Endpoint::Tx, light_command(level > 0), true).into(),
     ])
   }
 
@@ -355,7 +355,7 @@ impl ProtocolHandler for VibesOnly {
       &[feature_id],
       Endpoint::Tx,
       battery_command(),
-      false,
+      true,
     ));
 
     async move {

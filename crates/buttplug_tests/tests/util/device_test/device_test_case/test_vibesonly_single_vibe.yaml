@@ -20,7 +20,7 @@ device_init:
               0x18, 0xaa, 0x4a, 0xa1, 0x45, 0x9c, 0x18, 0x34,
               0xe3, 0xf1, 0x10, 0x1d, 0x94, 0x12, 0x3e, 0x09,
             ]
-            write_with_response: false
+            write_with_response: true
   # VibesOnly's identify() is now waiting for a challenge notification
   - !Events
       device_index: 0
@@ -41,7 +41,7 @@ device_init:
               0xe6, 0x91, 0xf0, 0x97, 0x29, 0xc4, 0xb7, 0xed,
               0xc7, 0x5e, 0x5c, 0x89, 0x50, 0x1e, 0xb6, 0x94,
             ]
-            write_with_response: false
+            write_with_response: true
   # VibesOnly's identify() is waiting for OK;
   - !Events
       device_index: 0
@@ -69,7 +69,7 @@ device_commands:
               0x0f, 0x55, 0xd9, 0x9a, 0x71, 0x71, 0xf9, 0xb1,
               0xac, 0x63, 0xea, 0x2b, 0x41, 0x23, 0xdb, 0x6c,
             ]
-            write_with_response: false
+            write_with_response: true
   # --- Stop motor 0 -> Stop0; ---
   - !Messages
       device_index: 0
@@ -84,14 +84,14 @@ device_commands:
             0x0d, 0x6b, 0x82, 0x86, 0x55, 0xfd, 0x1f, 0xa7,
             0xea, 0xeb, 0x0a, 0xa7, 0xed, 0x3e, 0x30, 0xa0,
           ]
-          write_with_response: false
+          write_with_response: true
         - !Write
           endpoint: tx
           data: [
             0x7d, 0x5e, 0x4e, 0x17, 0x63, 0xc9, 0xf0, 0x6b,
             0x35, 0x0a, 0x54, 0x2c, 0xce, 0xd3, 0xab, 0x1c,
           ]
-          write_with_response: false
+          write_with_response: true
 #  # --- Battery query -> Battery; ---
   - !Messages
       device_index: 0
@@ -110,7 +110,7 @@ device_commands:
               0x0b, 0xfc, 0x2d, 0x3e, 0x6f, 0x4a, 0xe2, 0x5c,
               0x3d, 0xe1, 0xab, 0x0c, 0xe6, 0x41, 0xe1, 0xd0,
             ]
-            write_with_response: false
+            write_with_response: true
   - !Events
     device_index: 0
     events:
