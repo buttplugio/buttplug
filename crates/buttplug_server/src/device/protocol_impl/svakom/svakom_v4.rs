@@ -45,25 +45,35 @@ impl ProtocolInitializer for SvakomV4Initializer {
     _: Arc<Hardware>,
     def: &ServerDeviceDefinition,
   ) -> Result<Arc<dyn ProtocolHandler>, ButtplugDeviceError> {
+    let vibe_mode = if let Some(pvar) = def.protocol_variant()
+      && pvar.contains("vibemode3")
+    {
+      3
+    } else {
+      0
+    };
+
     let num_vibrators = def
       .features()
       .values()
       .filter(|x| x.contains_output(OutputType::Vibrate))
       .count() as u8;
-    Ok(Arc::new(SvakomV4::new(num_vibrators)))
+    Ok(Arc::new(SvakomV4::new(num_vibrators, vibe_mode)))
   }
 }
 
 #[derive(Default)]
 pub struct SvakomV4 {
   num_vibrators: u8,
+  vibe_mode: u8,
   last_vibrator_speeds: [AtomicU8; 3],
 }
 
 impl SvakomV4 {
-  fn new(num_vibrators: u8) -> Self {
+  fn new(num_vibrators: u8, vibe_mode: u8) -> Self {
     Self {
       num_vibrators,
+      vibe_mode,
       ..Default::default()
     }
   }
@@ -101,7 +111,7 @@ impl ProtocolHandler for SvakomV4 {
           if vibe1 == vibe2 && vibe1 == 0 {
             0x00
           } else {
-            0x01
+            self.vibe_mode
           },
           { vibe1.max(vibe2) },
           0x00,

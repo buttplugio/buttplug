@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 96
+    "minor": 97
   },
   "protocols": {
     "activejoy": {
@@ -25389,7 +25389,8 @@
               "B2CM6",
               "ERICA",
               "Cici+ 2",
-              "VV468A"
+              "VV468A",
+              "SJ561A"
             ],
             "services": {
               "0000ffe0-0000-1000-8000-00805f9b34fb": {
@@ -25442,6 +25443,28 @@
             "VV468A"
           ],
           "name": "ToyCod Clara"
+        },
+        {
+          "features": [
+            {
+              "id": "5eb1987d-7a59-40de-a6dc-0e37ed32e567",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "bc5d3cad-f863-4d9f-a8da-19ba34962a85",
+          "identifier": [
+            "SJ561A"
+          ],
+          "name": "Svakom Mian",
+          "protocol_variant": "vibemode3"
         }
       ],
       "defaults": {
