@@ -80,7 +80,7 @@ pub struct UserConfigDefinition {
 #[getset(get = "pub", get_mut = "pub", set = "pub")]
 pub struct UserConfigFile {
   version: ConfigVersion,
-  #[serde(default)]
+  #[serde(default, skip_serializing_if = "Option::is_none")]
   user_configs: Option<UserConfigDefinition>,
 }
 
@@ -235,5 +235,83 @@ mod tests {
     // Should error on duplicate address
     let result = builder.finish();
     assert!(result.is_err(), "Should reject duplicate addresses");
+  }
+
+  #[test]
+  fn test_user_device_identifier_null_deserializes_and_reserializes_without_null() {
+    let base_dcm = load_protocol_configs(&None, &None, false)
+      .expect("Should load base configs")
+      .finish()
+      .expect("Should build base DCM");
+    let lovense_default = base_dcm
+      .base_device_definitions()
+      .get(&crate::BaseDeviceIdentifier::new_default("lovense"))
+      .expect("lovense default exists");
+    let version = get_internal_config_version();
+    let legacy_json = serde_json::json!({
+      "version": { "major": version.major(), "minor": version.minor() },
+      "user_configs": {
+        "devices": [
+          {
+            "identifier": {
+              "protocol": "lovense",
+              "identifier": null,
+              "address": "AA:BB:CC:DD:EE:FF"
+            },
+            "config": {
+              "id": Uuid::new_v4(),
+              "base_id": lovense_default.id(),
+              "features": [],
+              "user_config": {
+                "allow": false,
+                "deny": false,
+                "index": 0
+              }
+            }
+          }
+        ]
+      }
+    })
+    .to_string();
+
+    let legacy_loaded = load_protocol_configs(&None, &Some(legacy_json.clone()), false)
+      .expect("Legacy config with null identifier should pass v5 schema validation")
+      .finish()
+      .expect("Should build DCM from legacy config");
+    let expected_ident = UserDeviceIdentifier::new("AA:BB:CC:DD:EE:FF", "lovense", &None);
+    assert!(
+      legacy_loaded
+        .user_device_definitions()
+        .contains_key(&expected_ident)
+    );
+
+    let deserialized: UserConfigFile = serde_json::from_str(&legacy_json)
+      .expect("Existing config with null identifier should deserialize");
+    let devices = deserialized
+      .user_configs()
+      .as_ref()
+      .unwrap()
+      .user_device_configs()
+      .as_ref()
+      .unwrap();
+    assert_eq!(devices.len(), 1);
+    assert_eq!(devices[0].identifier().identifier(), &None);
+
+    let reserialized = deserialized.to_json();
+    let reserialized_val: serde_json::Value = serde_json::from_str(&reserialized).unwrap();
+    let ident_obj = reserialized_val["user_configs"]["devices"][0]["identifier"]
+      .as_object()
+      .unwrap();
+    assert!(!ident_obj.contains_key("identifier"));
+
+    let reloaded = load_protocol_configs(&None, &Some(reserialized), false)
+      .expect("Reserialized config without null identifier should pass v5 schema validation")
+      .finish()
+      .expect("Should build reloaded DCM");
+    assert!(
+      reloaded
+        .user_device_definitions()
+        .contains_key(&expected_ident)
+    );
   }
 }

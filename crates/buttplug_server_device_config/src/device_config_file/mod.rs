@@ -543,4 +543,38 @@ mod test {
       buttplug_core::util::range::RangeInclusive::new(0, 10)
     );
   }
+
+  #[test]
+  fn test_save_user_config_omits_none_device_identifier_and_roundtrips() {
+    use super::{load_protocol_configs, save_user_config};
+    use crate::UserDeviceIdentifier;
+
+    let dcm = load_protocol_configs(&None, &None, false)
+      .unwrap()
+      .finish()
+      .unwrap();
+
+    let ident = UserDeviceIdentifier::new("AA:BB:CC:DD:EE:FF", "lovense", &None);
+    let def = dcm
+      .device_definition(&ident)
+      .expect("lovense default definition should resolve for None identifier");
+
+    let saved = save_user_config(&dcm).unwrap();
+    let saved_json: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    let ident_obj = saved_json["user_configs"]["devices"][0]["identifier"]
+      .as_object()
+      .unwrap();
+    assert!(!ident_obj.contains_key("identifier"));
+
+    let reloaded = load_protocol_configs(&None, &Some(saved), false)
+      .unwrap()
+      .finish()
+      .unwrap();
+    let reloaded_def = reloaded
+      .user_device_definitions()
+      .get(&ident)
+      .expect("device with None identifier should reload cleanly");
+    assert_eq!(reloaded_def.id(), def.id());
+    assert_eq!(reloaded_def.base_id(), def.base_id());
+  }
 }

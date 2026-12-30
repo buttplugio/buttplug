@@ -569,7 +569,10 @@
                     "type": "string"
                   },
                   "identifier": {
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "additionalProperties": false,

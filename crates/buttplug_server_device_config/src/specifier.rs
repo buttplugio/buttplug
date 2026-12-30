@@ -15,6 +15,7 @@ use uuid::Uuid;
 #[getset(get = "pub", set = "pub", get_mut = "pub(crate)")]
 pub struct BluetoothLEManufacturerData {
   company: u16,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
   data: Option<Vec<u8>>,
 }
 
