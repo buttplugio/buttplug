@@ -133,6 +133,32 @@ configurations:
             - 10
       index: 3
   id: 422ee3eb-75d9-4b70-8023-bdcdeabaaa91
+- identifier:
+    - Erica Plus
+  name: Svakom Erica Plus
+  features:
+    - id: d0bacaf3-dafa-4a48-bf11-392850435116
+      output:
+        vibrate:
+          value:
+            - 0
+            - 10
+      index: 0
+    - id: b3d04665-63b8-4868-afd1-5cfa9cb37098
+      output:
+        oscillate:
+          value:
+            - 0
+            - 10
+      index: 1
+    - id: 7d7abd56-9c99-4a36-bb17-1373a696e7b4
+      output:
+        led:
+          value:
+            - 0
+            - 10
+      index: 2
+  id: b04fddfc-756a-4fde-be75-bb76b2927198
 communication:
 - btle:
     names:
@@ -145,6 +171,7 @@ communication:
     - ST462A
     - Klitty
     - Fingerella
+    - Erica Plus
     services:
       0000ffe0-0000-1000-8000-00805f9b34fb:
         tx: 0000ffe1-0000-1000-8000-00805f9b34fb

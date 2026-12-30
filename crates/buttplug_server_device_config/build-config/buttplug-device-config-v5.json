@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 99
+    "minor": 100
   },
   "protocols": {
     "activejoy": {
@@ -25681,7 +25681,8 @@
               "VA617A-4",
               "ST462A",
               "Klitty",
-              "Fingerella"
+              "Fingerella",
+              "Erica Plus"
             ],
             "services": {
               "0000ffe0-0000-1000-8000-00805f9b34fb": {
@@ -25903,6 +25904,51 @@
             "Fingerella"
           ],
           "name": "Svakom Fingerella"
+        },
+        {
+          "features": [
+            {
+              "id": "d0bacaf3-dafa-4a48-bf11-392850435116",
+              "index": 0,
+              "output": {
+                "vibrate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            },
+            {
+              "id": "b3d04665-63b8-4868-afd1-5cfa9cb37098",
+              "index": 1,
+              "output": {
+                "oscillate": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            },
+            {
+              "id": "7d7abd56-9c99-4a36-bb17-1373a696e7b4",
+              "index": 2,
+              "output": {
+                "led": {
+                  "value": [
+                    0,
+                    10
+                  ]
+                }
+              }
+            }
+          ],
+          "id": "b04fddfc-756a-4fde-be75-bb76b2927198",
+          "identifier": [
+            "Erica Plus"
+          ],
+          "name": "Svakom Erica Plus"
         }
       ],
       "defaults": {
