@@ -1,3 +1,9 @@
+# 13.0.1 (2026-12-29)
+
+## Bugfixes
+
+- Update `buttplug_server`, `buttplug_server_device_config`, and `buttplug_server_hwmgr_btleplug` to 13.0.1 for null user-config identifier handling (#1045), Lelo F1S V3 dual-revision support (#1036), Satisfyer detection/keepalive disconnect fixes (#1042), and Linux/BlueZ reconnects (#1044).
+
 # 13.0.0 (2026-12-29)
 
 ## Breaking Changes

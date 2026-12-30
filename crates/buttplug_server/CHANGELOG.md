@@ -1,3 +1,12 @@
+# 13.0.1 (2026-12-29)
+
+## Bugfixes
+
+- Restore dual-revision Lelo F1S V3 support for both SDK and Harmony hardware by parameterizing `LeloHarmony` TX endpoint writes (`TxVibrate` vs `Tx`) and aligning auth checks (#1036, `5bede507`).
+- Fix Satisfyer model detection race by validating 4-byte non-zero model IDs and rejecting empty `RxBLEModel` reads instead of coercing to `"0"` (#1042, `606d7dfd`).
+- Disconnect hardware and emit `InternalDeviceEvent::Disconnected` when device task keepalive writes fail so dead devices do not linger as connected (#1042, `606d7dfd`).
+- Update `buttplug_server_device_config` to 13.0.1.
+
 # 13.0.0 (2026-12-29)
 
 ## Breaking Changes

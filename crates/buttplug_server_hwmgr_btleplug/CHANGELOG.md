@@ -1,3 +1,11 @@
+# 13.0.1 (2026-12-29)
+
+## Bugfixes
+
+- Handle `ManufacturerDataAdvertisement`, `ServicesAdvertisement`, `ServiceDataAdvertisement`, and `RssiUpdate` central events so cached Linux/BlueZ peripherals reconnect after going out of range (#1044, `961cdeb0`).
+- Refresh cached `manufacturer_data` and `services` from `device.properties()` after GATT service discovery and handle closed notification/adapter event streams cleanly (#1042, `606d7dfd`).
+- Update `buttplug_server` and `buttplug_server_device_config` to 13.0.1.
+
 # 13.0.0 (2026-12-29)
 
 ## Breaking Changes

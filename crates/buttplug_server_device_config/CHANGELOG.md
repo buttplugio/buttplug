@@ -1,3 +1,10 @@
+# 13.0.1 (2026-12-29)
+
+## Bugfixes
+
+- Omit `None` `identifier` fields during serialization (along with `BluetoothLEManufacturerData::data` and `UserConfigFile::user_configs`) and allow `null` for `user_configs.devices[].identifier.identifier` in the v5 schema so configs with timed-out device lookups do not fail validation on startup (#1045, `e35c6f81`).
+- Update embedded device configuration to v5.96: move Lelo F1S V3 back to `lelo-f1sv2` to restore dual-revision support for both SDK and Harmony hardware (#1036, `5bede507`).
+
 # 13.0.0 (2026-12-29)
 
 ## Breaking Changes
