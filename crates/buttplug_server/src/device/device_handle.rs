@@ -71,7 +71,13 @@ use crate::{
 use super::{
   InternalDeviceEvent,
   OutputObservation,
-  device_task::{DeviceTaskConfig, DeviceTaskMessage, WRITE_ACK_TIMEOUT, run_owned_device_task},
+  device_task::{
+    DeviceTaskConfig,
+    DeviceTaskDisconnectNotifier,
+    DeviceTaskMessage,
+    WRITE_ACK_TIMEOUT,
+    run_owned_device_task,
+  },
   hardware::{Hardware, HardwareCommand, HardwareConnector, HardwareEvent},
   protocol::{ProtocolHandler, ProtocolKeepaliveStrategy, ProtocolSpecializer},
 };
@@ -639,12 +645,19 @@ pub(super) async fn build_device_handle(
     hardware.message_gap()
   };
 
+  let disconnect_notified = Arc::new(AtomicBool::new(false));
+
   let task_hardware = hardware.clone();
   let task_handler = handler.clone();
   let task_config = DeviceTaskConfig {
     message_gap: device_wait_duration,
     requires_keepalive: hardware.requires_keepalive(),
     keepalive_strategy: handler.keepalive_strategy(),
+    disconnect_notifier: Some(DeviceTaskDisconnectNotifier {
+      device_event_sender: device_event_sender.clone(),
+      identifier: identifier.clone(),
+      disconnect_notified: disconnect_notified.clone(),
+    }),
   };
   task_group
     .spawn(task_span!("DeviceTask"), move || {
@@ -707,8 +720,6 @@ pub(super) async fn build_device_handle(
       }
     }
   }
-
-  let disconnect_notified = Arc::new(AtomicBool::new(false));
 
   // Create the DeviceHandle
   let device_handle = DeviceHandle::new(

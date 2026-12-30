@@ -118,6 +118,14 @@ impl<T: Peripheral> HardwareConnector for BtleplugHardwareConnector<T> {
         "BTLEPlug error discovering characteristics: {err:?}"
       )));
     }
+    if let Ok(Some(properties)) = self.device.properties().await {
+      if !properties.manufacturer_data.is_empty() {
+        self.manufacturer_data = properties.manufacturer_data;
+      }
+      if !properties.services.is_empty() {
+        self.services = properties.services;
+      }
+    }
     Ok(Box::new(BtleplugHardwareSpecializer::new(
       &self.name,
       self.device.clone(),
@@ -245,9 +253,10 @@ impl<T: Peripheral + 'static> BtlePlugHardware<T> {
     let name_clone = name.to_owned();
     buttplug_core::spawn!("BtlePlugHardare notification loop", async move {
       let mut error_notification = false;
+      let mut notification_stream_open = true;
       loop {
         select! {
-          notification = notification_stream.next() => {
+          notification = notification_stream.next(), if notification_stream_open => {
             if let Some(notification) = notification {
               let endpoint = if let Some(endpoint) = uuid_map.get(&notification.uuid) {
                 *endpoint
@@ -276,11 +285,17 @@ impl<T: Peripheral + 'static> BtlePlugHardware<T> {
                 );
                 break;
               }
+            } else {
+              debug!(
+                "Notification stream closed for device {:?}",
+                address
+              );
+              notification_stream_open = false;
             }
           }
           adapter_event = adapter_event_stream.next() => {
-            if let Some(CentralEvent::DeviceDisconnected(addr)) = adapter_event
-              && address == addr {
+            match adapter_event {
+              Some(CentralEvent::DeviceDisconnected(addr)) if address == addr => {
                 info!(
                   "Device {:?} disconnected",
                   name_clone
@@ -299,6 +314,25 @@ impl<T: Peripheral + 'static> BtlePlugHardware<T> {
                 // that's been connected. Exit.
                 break;
               }
+              None => {
+                warn!(
+                  "Adapter event stream closed for device {:?}, assuming disconnected",
+                  name_clone
+                );
+                if event_stream_clone.receiver_count() != 0
+                  && let Err(err) = event_stream_clone
+                  .send(HardwareEvent::Disconnected(
+                    format!("{address:?}")
+                  )) {
+                    error!(
+                      "Cannot send disconnect notification, device object disappeared: {:?}",
+                      err
+                    );
+                  }
+                break;
+              }
+              _ => {}
+            }
           }
         }
       }

@@ -12,17 +12,29 @@
 //! - Keepalive packet management
 //! - Hardware disconnect detection
 
-use std::{collections::VecDeque, sync::Arc, time::Duration};
+use std::{
+  collections::VecDeque,
+  sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+  },
+  time::Duration,
+};
 
 use buttplug_core::util::async_manager;
+use buttplug_server_device_config::UserDeviceIdentifier;
 use futures::future;
 use tokio::{
   select,
-  sync::{mpsc::Receiver, oneshot},
+  sync::{
+    mpsc::{Receiver, Sender},
+    oneshot,
+  },
   time::Instant,
 };
 
 use super::{
+  InternalDeviceEvent,
   hardware::{Hardware, HardwareCommand, HardwareEvent, HardwareWriteCmd},
   protocol::{ProtocolHandler, ProtocolKeepaliveStrategy},
 };
@@ -71,6 +83,15 @@ impl DeviceTaskMessage {
   }
 }
 
+/// Context for reporting a terminal disconnect from the device task when the
+/// underlying hardware fails (e.g. keepalive write fails on a dropped BLE link)
+/// without emitting a HardwareEvent::Disconnected.
+pub struct DeviceTaskDisconnectNotifier {
+  pub device_event_sender: Sender<InternalDeviceEvent>,
+  pub identifier: UserDeviceIdentifier,
+  pub disconnect_notified: Arc<AtomicBool>,
+}
+
 /// Configuration for the device task
 pub struct DeviceTaskConfig {
   /// Duration to wait before flushing batched commands (None = no batching)
@@ -79,6 +100,8 @@ pub struct DeviceTaskConfig {
   pub requires_keepalive: bool,
   /// The keepalive strategy from the protocol handler
   pub keepalive_strategy: ProtocolKeepaliveStrategy,
+  /// Optional disconnect notifier used when keepalive failure terminates the task
+  pub disconnect_notifier: Option<DeviceTaskDisconnectNotifier>,
 }
 
 /// Run the device communication task under its device owner's task group.
@@ -273,6 +296,17 @@ async fn run_device_task(
         };
         if let Err(e) = result {
           warn!("Error writing keepalive packet: {:?}", e);
+          let _ = hardware.disconnect().await;
+          if let Some(notifier) = &config.disconnect_notifier
+            && !notifier.disconnect_notified.swap(true, Ordering::AcqRel)
+          {
+            let _ = notifier
+              .device_event_sender
+              .send(InternalDeviceEvent::Disconnected(
+                notifier.identifier.clone(),
+              ))
+              .await;
+          }
           break;
         }
       }
@@ -407,6 +441,7 @@ mod tests {
       message_gap: Some(Duration::from_millis(75)),
       requires_keepalive: false,
       keepalive_strategy: ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy,
+      disconnect_notifier: None,
     };
     let task = tokio::spawn(async move {
       run_device_task(hardware, config, &mut receiver).await;
@@ -441,5 +476,129 @@ mod tests {
       toggle_count, 2,
       "Both direction toggles must reach hardware"
     );
+  }
+
+  struct FailingWriteHardwareInternal {
+    disconnect_called: Arc<AtomicBool>,
+    event_sender: broadcast::Sender<HardwareEvent>,
+  }
+
+  impl FailingWriteHardwareInternal {
+    fn new(disconnect_called: Arc<AtomicBool>) -> Self {
+      let (event_sender, _) = broadcast::channel(16);
+      Self {
+        disconnect_called,
+        event_sender,
+      }
+    }
+  }
+
+  impl HardwareInternal for FailingWriteHardwareInternal {
+    fn disconnect(
+      &self,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      self.disconnect_called.store(true, Ordering::SeqCst);
+      future::ready(Ok(())).boxed()
+    }
+
+    fn event_stream(&self) -> broadcast::Receiver<HardwareEvent> {
+      self.event_sender.subscribe()
+    }
+
+    fn read_value(
+      &self,
+      msg: &HardwareReadCmd,
+    ) -> BoxFuture<'static, Result<HardwareReading, buttplug_core::errors::ButtplugDeviceError>>
+    {
+      future::ready(Ok(HardwareReading::new(msg.endpoint(), &[]))).boxed()
+    }
+
+    fn write_value(
+      &self,
+      _msg: &HardwareWriteCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Err(
+        buttplug_core::errors::ButtplugDeviceError::DeviceSpecificError(
+          "Device disconnected".to_owned(),
+        ),
+      ))
+      .boxed()
+    }
+
+    fn subscribe(
+      &self,
+      _msg: &HardwareSubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+
+    fn unsubscribe(
+      &self,
+      _msg: &HardwareUnsubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+  }
+
+  #[tokio::test]
+  async fn keepalive_write_error_disconnects_and_notifies_device_manager() {
+    let disconnect_called = Arc::new(AtomicBool::new(false));
+    let hardware = Arc::new(Hardware::new(
+      "test-keepalive",
+      "test-keepalive-addr",
+      &[Endpoint::Tx],
+      &None,
+      true,
+      Box::new(FailingWriteHardwareInternal::new(disconnect_called.clone())),
+    ));
+
+    let (cmd_tx, mut cmd_rx) = tokio::sync::mpsc::channel(16);
+    let (event_tx, mut event_rx) = tokio::sync::mpsc::channel(16);
+    let disconnect_notified = Arc::new(AtomicBool::new(false));
+    let identifier = UserDeviceIdentifier::new(
+      "test-keepalive-addr",
+      "satisfyer",
+      &Some("10064".to_owned()),
+    );
+
+    let config = DeviceTaskConfig {
+      message_gap: None,
+      requires_keepalive: true,
+      keepalive_strategy: ProtocolKeepaliveStrategy::RepeatLastPacketStrategyWithTiming(
+        Duration::from_millis(20),
+      ),
+      disconnect_notifier: Some(DeviceTaskDisconnectNotifier {
+        device_event_sender: event_tx,
+        identifier: identifier.clone(),
+        disconnect_notified: disconnect_notified.clone(),
+      }),
+    };
+
+    let task = tokio::spawn(async move {
+      run_device_task(hardware, config, &mut cmd_rx).await;
+    });
+
+    // Seed a keepalive packet.
+    cmd_tx
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        HardwareWriteCmd::new(&[Uuid::new_v4()], Endpoint::Tx, vec![0; 8], false).into(),
+      ]))
+      .await
+      .unwrap();
+
+    // Wait for the keepalive write to fail and emit Disconnected.
+    let event = tokio::time::timeout(Duration::from_secs(2), event_rx.recv())
+      .await
+      .expect("timed out waiting for disconnect event")
+      .expect("event channel closed unexpectedly");
+
+    assert!(
+      matches!(event, InternalDeviceEvent::Disconnected(ref id) if id == &identifier),
+      "expected Disconnected event for identifier"
+    );
+    assert!(disconnect_called.load(Ordering::SeqCst));
+    assert!(disconnect_notified.load(Ordering::SeqCst));
+
+    let _ = task.await;
   }
 }
