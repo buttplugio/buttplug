@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 96
+    "minor": 97
   },
   "protocols": {
     "activejoy": {
@@ -220,6 +220,24 @@
                 "value": [
                   0,
                   100
+                ]
+              }
+            }
+          },
+          {
+            "description": "Battery Level",
+            "id": "7d9c946e-2a3e-48b1-bfb0-75141e18e8ed",
+            "index": 1,
+            "input": {
+              "battery": {
+                "command": [
+                  "Read"
+                ],
+                "value": [
+                  [
+                    0,
+                    100
+                  ]
                 ]
               }
             }
