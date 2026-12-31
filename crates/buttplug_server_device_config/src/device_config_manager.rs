@@ -456,7 +456,7 @@ impl DeviceConfigurationManager {
         .display_name(old_definition.display_name())
         .allow(old_definition.allow())
         .deny(old_definition.deny())
-        .message_gap_ms(old_definition.message_gap_ms())
+        .message_gap_ms(old_definition.message_gap_override_ms())
         .index(old_definition.index());
       for base_feature in base_definition.features().values() {
         let feature = if let Some(old_feature) = old_definition
@@ -495,6 +495,25 @@ impl DeviceConfigurationManager {
     }
   }
 
+  /// Looks up the exact base or its protocol default without consulting or populating the user cache.
+  pub fn base_device_definition(
+    &self,
+    identifier: &UserDeviceIdentifier,
+  ) -> Option<&ServerDeviceDefinition> {
+    self
+      .base_device_definitions
+      .get(&BaseDeviceIdentifier::new(
+        identifier.protocol(),
+        identifier.identifier(),
+      ))
+      .or_else(|| {
+        self
+          .base_device_definitions
+          .get(&BaseDeviceIdentifier::new(identifier.protocol(), &None))
+      })
+      .map(Arc::as_ref)
+  }
+
   pub fn device_definition(
     &self,
     identifier: &UserDeviceIdentifier,
@@ -502,24 +521,9 @@ impl DeviceConfigurationManager {
     let features = if let Some(definition) = self.user_device_definitions.get(identifier) {
       debug!("User device config found for {:?}", identifier);
       definition.clone()
-    } else if let Some(definition) = self.base_device_definitions.get(&BaseDeviceIdentifier::new(
-      identifier.protocol(),
-      identifier.identifier(),
-    )) {
+    } else if let Some(definition) = self.base_device_definition(identifier) {
       debug!(
-        "Protocol + Identifier device config found for {:?}, creating new user device from configuration",
-        identifier
-      );
-      let mut builder = ServerDeviceDefinitionBuilder::from_base(definition, Uuid::new_v4(), true);
-      builder.index(self.device_index(identifier));
-      self.apply_simulated_display_name(&mut builder, identifier);
-      builder.finish()
-    } else if let Some(definition) = self
-      .base_device_definitions
-      .get(&BaseDeviceIdentifier::new(identifier.protocol(), &None))
-    {
-      debug!(
-        "Protocol device config found for {:?}, creating new user device from protocol defaults",
+        "Creating user device from base configuration for {:?}",
         identifier
       );
       let mut builder = ServerDeviceDefinitionBuilder::from_base(definition, Uuid::new_v4(), true);
@@ -603,6 +607,43 @@ impl DeviceConfigurationManager {
 mod tests {
   use super::*;
   use crate::load_protocol_configs;
+
+  #[test]
+  fn selection_rebuild_inherits_new_gap_unless_overridden() {
+    let mut builder = DeviceConfigurationManagerBuilder::default();
+    for (model, gap) in [(None, 10), (Some("model".to_owned()), 20)] {
+      let base = ServerDeviceDefinitionBuilder::new("base", &Uuid::new_v4())
+        .message_gap_ms(Some(gap))
+        .finish();
+      builder.base_device_definition(&BaseDeviceIdentifier::new("test", &model), Arc::new(base));
+    }
+    let manager = builder.finish().unwrap();
+    let exact = UserDeviceIdentifier::new("address", "test", &Some("model".to_owned()));
+    let unknown = UserDeviceIdentifier::new("address", "test", &Some("other".to_owned()));
+    assert_eq!(
+      manager
+        .base_device_definition(&unknown)
+        .unwrap()
+        .message_gap_ms(),
+      Some(10)
+    );
+    assert!(manager.user_device_definitions().is_empty());
+    let original = manager.device_definition(&exact).unwrap();
+    assert_eq!(original.message_gap_ms(), Some(20));
+    assert_eq!(original.message_gap_override_ms(), None);
+    let selection = crate::DeviceDefinitionSelection::new("test", None, "device");
+    for gap in [None, Some(0), Some(20), Some(42)] {
+      let user = ServerDeviceDefinitionBuilder::from_user(&original)
+        .message_gap_ms(gap)
+        .finish();
+      manager.add_user_device_definition(&exact, &user);
+      let rebuilt = manager
+        .device_definition_with_selection(&exact, &selection)
+        .unwrap();
+      assert_eq!(rebuilt.message_gap_ms(), gap.or(Some(10)));
+      assert_eq!(rebuilt.message_gap_override_ms(), gap);
+    }
+  }
 
   #[test]
   fn test_add_simulated_device_validates_archetype_and_address() {

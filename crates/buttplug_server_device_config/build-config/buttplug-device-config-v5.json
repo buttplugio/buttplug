@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 99
+    "minor": 100
   },
   "protocols": {
     "activejoy": {
@@ -26862,7 +26862,6 @@
           "identifier": [
             "VR-Ember"
           ],
-          "message_gap_ms": 60,
           "name": "Velvet Ember"
         },
         {
@@ -26930,7 +26929,6 @@
           "identifier": [
             "VR-Eclipse"
           ],
-          "message_gap_ms": 60,
           "name": "Velvet Eclipse"
         },
         {

@@ -57,8 +57,9 @@ pub struct ServerDeviceDefinition {
   base_id: Option<Uuid>,
   #[getset(get = "pub")]
   protocol_variant: Option<String>,
-  #[getset(get_copy = "pub")]
   message_gap_ms: Option<u32>,
+  #[serde(skip)]
+  base_message_gap_ms: Option<u32>,
   #[getset(get = "pub")]
   display_name: Option<String>,
   #[getset(get_copy = "pub")]
@@ -75,6 +76,18 @@ pub struct ServerDeviceDefinition {
   features: BTreeMap<u32, ServerDeviceFeature>,
 }
 
+impl ServerDeviceDefinition {
+  /// The configured gap, falling back to the selected base for user definitions.
+  pub fn message_gap_ms(&self) -> Option<u32> {
+    self.message_gap_ms.or(self.base_message_gap_ms)
+  }
+
+  /// The gap set directly on this definition, excluding inherited values.
+  pub fn message_gap_override_ms(&self) -> Option<u32> {
+    self.message_gap_ms
+  }
+}
+
 #[derive(Debug)]
 pub struct ServerDeviceDefinitionBuilder {
   def: ServerDeviceDefinition,
@@ -89,6 +102,7 @@ impl ServerDeviceDefinitionBuilder {
         base_id: None,
         protocol_variant: None,
         message_gap_ms: None,
+        base_message_gap_ms: None,
         display_name: None,
         allow: false,
         deny: false,
@@ -101,6 +115,8 @@ impl ServerDeviceDefinitionBuilder {
   // Used to create new user definitions from a base definition.
   pub fn from_base(value: &ServerDeviceDefinition, id: Uuid, with_features: bool) -> Self {
     let mut value = value.clone();
+    value.base_message_gap_ms = value.message_gap_ms();
+    value.message_gap_ms = None;
     value.base_id = Some(value.id);
     value.id = id;
     if with_features {

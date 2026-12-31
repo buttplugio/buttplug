@@ -95,7 +95,7 @@ impl From<&ServerDeviceDefinition> for ConfigUserDeviceCustomization {
       allow: value.allow(),
       deny: value.deny(),
       index: value.index(),
-      message_gap_ms: value.message_gap_ms(),
+      message_gap_ms: value.message_gap_override_ms(),
     }
   }
 }
@@ -161,5 +161,32 @@ impl TryFrom<&ServerDeviceDefinition> for ConfigUserDeviceDefinition {
         .collect::<Result<Vec<_>, _>>()?,
       user_config: value.into(),
     })
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn user_config_only_saves_explicit_message_gaps() {
+    let base = ServerDeviceDefinitionBuilder::new("base", &Uuid::new_v4())
+      .message_gap_ms(Some(20))
+      .finish();
+    for gap in [None, Some(0), Some(20), Some(42)] {
+      let user = ServerDeviceDefinitionBuilder::from_base(&base, Uuid::new_v4(), true)
+        .message_gap_ms(gap)
+        .finish();
+      let saved =
+        serde_json::to_value(ConfigUserDeviceDefinition::try_from(&user).unwrap()).unwrap();
+      assert_eq!(
+        saved["user_config"].get("message_gap_ms"),
+        gap.map(serde_json::Value::from).as_ref()
+      );
+      let loaded: ConfigUserDeviceDefinition = serde_json::from_value(saved).unwrap();
+      let restored = loaded.build_from_base_definition(&base).unwrap();
+      assert_eq!(restored.message_gap_ms(), gap.or(Some(20)));
+      assert_eq!(restored.message_gap_override_ms(), gap);
+    }
   }
 }
