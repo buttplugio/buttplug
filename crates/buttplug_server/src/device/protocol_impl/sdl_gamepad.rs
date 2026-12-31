@@ -7,7 +7,9 @@
 
 use async_trait::async_trait;
 use buttplug_core::errors::ButtplugDeviceError;
-use buttplug_core::message::{InputReadingV4, InputTypeReading, InputValue};
+use buttplug_core::message::InputReadingV4;
+#[cfg(test)]
+use buttplug_core::message::{InputTypeReading, InputValue};
 use buttplug_server_device_config::{Endpoint, ProtocolCommunicationSpecifier};
 use buttplug_server_device_config::{
   SdlGamepadLayout,
@@ -121,14 +123,7 @@ impl ProtocolHandler for SdlGamepad {
     let fut = device.read_value(&msg);
     async move {
       let hw_msg = fut.await?;
-      let battery_level = hw_msg.data()[0] as i32;
-      let battery_reading = InputReadingV4::new(
-        device_index,
-        feature_index,
-        InputTypeReading::Battery(InputValue::new(battery_level as u8)),
-      );
-      debug!("Got SDL gamepad battery reading: {}", battery_level);
-      Ok(battery_reading)
+      crate::device::protocol::decode_battery_reading(device_index, feature_index, hw_msg.data())
     }
     .boxed()
   }

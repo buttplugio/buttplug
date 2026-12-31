@@ -7,7 +7,7 @@
 
 use super::fleshlight_launch_helper::calculate_speed;
 use crate::device::{
-  hardware::{Hardware, HardwareCommand, HardwareReadCmd, HardwareWriteCmd},
+  hardware::{Hardware, HardwareCommand, HardwareWriteCmd},
   protocol::{
     ProtocolHandler,
     ProtocolIdentifier,
@@ -16,20 +16,13 @@ use crate::device::{
   },
 };
 use async_trait::async_trait;
-use buttplug_core::{
-  errors::ButtplugDeviceError,
-  message::{InputReadingV4, InputTypeReading, InputValue, OutputType},
-};
+use buttplug_core::{errors::ButtplugDeviceError, message::OutputType};
 use buttplug_server_device_config::{
   Endpoint,
   ProtocolCommunicationSpecifier,
   ServerDeviceDefinition,
   ServerDeviceFeatureOutput,
   UserDeviceIdentifier,
-};
-use futures::{
-  FutureExt,
-  future::{self, BoxFuture},
 };
 use std::sync::{
   Arc,
@@ -123,40 +116,6 @@ impl ProtocolHandler for KiirooV3 {
       .into(),
     ])
   }
-
-  fn handle_battery_level_cmd(
-    &self,
-    device_index: u32,
-    device: Arc<Hardware>,
-    feature_index: u32,
-    feature_id: Uuid,
-  ) -> BoxFuture<'_, Result<InputReadingV4, ButtplugDeviceError>> {
-    if !device.endpoints().contains(&Endpoint::RxBLEBattery) {
-      return future::ready(Err(ButtplugDeviceError::UnhandledCommand(
-        "Command not implemented for this protocol: SensorReadCmd".to_string(),
-      )))
-      .boxed();
-    }
-    debug!("Trying to get battery reading.");
-    let msg = HardwareReadCmd::new(feature_id, Endpoint::RxBLEBattery, 1, 0);
-    let fut = device.read_value(&msg);
-    async move {
-      let hw_msg = fut.await?;
-      let Some(&battery_level) = hw_msg.data().first() else {
-        return Err(ButtplugDeviceError::DeviceCommunicationError(
-          "Kiiroo battery data is empty!".to_owned(),
-        ));
-      };
-      let battery_reading = InputReadingV4::new(
-        device_index,
-        feature_index,
-        InputTypeReading::Battery(InputValue::new(battery_level)),
-      );
-      debug!("Got battery reading: {}", battery_level);
-      Ok(battery_reading)
-    }
-    .boxed()
-  }
 }
 
 #[cfg(test)]
@@ -165,15 +124,20 @@ mod tests {
   use crate::device::hardware::{
     HardwareEvent,
     HardwareInternal,
+    HardwareReadCmd,
     HardwareReading,
     HardwareSubscribeCmd,
     HardwareUnsubscribeCmd,
   };
-  use buttplug_core::message::ButtplugDeviceMessage;
+  use buttplug_core::message::{ButtplugDeviceMessage, InputTypeReading, InputValue};
   use buttplug_server_device_config::{
     BluetoothLESpecifier,
     ServerDeviceDefinitionBuilder,
     load_protocol_configs,
+  };
+  use futures::{
+    FutureExt,
+    future::{self, BoxFuture},
   };
   use std::collections::HashMap;
   use tokio::sync::broadcast;

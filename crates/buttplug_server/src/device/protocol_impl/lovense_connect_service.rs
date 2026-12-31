@@ -237,7 +237,7 @@ impl ProtocolHandler for LovenseConnectService {
     feature_index: u32,
     _feature_id: Uuid,
     _sensor_type: buttplug_core::message::InputType,
-  ) -> BoxFuture<'_, Result<buttplug_core::message::InputReadingV4, ButtplugDeviceError>> {
+  ) -> BoxFuture<'_, Result<InputReadingV4, ButtplugDeviceError>> {
     async move {
       // This is a dummy read. We just store the battery level in the device
       // implementation and it's the only thing read will return.
@@ -249,12 +249,7 @@ impl ProtocolHandler for LovenseConnectService {
           0,
         ))
         .await?;
-      debug!("Battery level: {}", reading.data()[0]);
-      Ok(InputReadingV4::new(
-        device_index,
-        feature_index,
-        buttplug_core::message::InputTypeReading::Battery(reading.data()[0].into()),
-      ))
+      crate::device::protocol::decode_battery_reading(device_index, feature_index, reading.data())
     }
     .boxed()
   }

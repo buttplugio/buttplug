@@ -190,6 +190,24 @@ impl ProtocolInitializer for GenericProtocolInitializer {
   }
 }
 
+pub(super) fn decode_battery_reading(
+  device_index: u32,
+  feature_index: u32,
+  data: &[u8],
+) -> Result<InputReadingV4, ButtplugDeviceError> {
+  let Some(&level) = data.first() else {
+    return Err(ButtplugDeviceError::DeviceCommunicationError(
+      "Empty battery level response".to_owned(),
+    ));
+  };
+  debug!("Got battery reading: {}", level);
+  Ok(InputReadingV4::new(
+    device_index,
+    feature_index,
+    buttplug_core::message::InputTypeReading::Battery(InputValue::new(level)),
+  ))
+}
+
 pub trait ProtocolHandler: Sync + Send {
   fn keepalive_strategy(&self) -> ProtocolKeepaliveStrategy {
     ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy
@@ -435,14 +453,7 @@ pub trait ProtocolHandler: Sync + Send {
       let fut = device.read_value(&msg);
       async move {
         let hw_msg = fut.await?;
-        let battery_level = hw_msg.data()[0] as i32;
-        let battery_reading = InputReadingV4::new(
-          device_index,
-          feature_index,
-          buttplug_core::message::InputTypeReading::Battery(InputValue::new(battery_level as u8)),
-        );
-        debug!("Got battery reading: {}", battery_level);
-        Ok(battery_reading)
+        decode_battery_reading(device_index, feature_index, hw_msg.data())
       }
       .boxed()
     } else {
