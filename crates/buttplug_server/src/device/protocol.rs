@@ -632,6 +632,24 @@ impl ProtocolManager {
   }
 }
 
+#[cfg(test)]
+mod tests {
+  use super::decode_battery_reading;
+  use buttplug_core::message::{ButtplugDeviceMessage, InputTypeReading, InputValue};
+
+  #[test]
+  fn decode_battery_reading_decodes_level_and_rejects_empty_data() {
+    let reading = decode_battery_reading(2, 3, &[85]).expect("battery data should decode");
+    assert_eq!(reading.device_index(), 2);
+    assert_eq!(reading.feature_index(), 3);
+    assert_eq!(
+      reading.reading(),
+      InputTypeReading::Battery(InputValue::new(85))
+    );
+    assert!(decode_battery_reading(2, 3, &[]).is_err());
+  }
+}
+
 /*
 #[cfg(test)]
 mod test {

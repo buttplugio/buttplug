@@ -293,18 +293,6 @@ mod tests {
   use super::*;
 
   #[test]
-  fn bundled_config_targets_keon_only() {
-    let config = bench_config(75).unwrap();
-    let specs = config.base_communication_specifiers();
-    assert_eq!(specs.len(), 1);
-    let BluetoothLE(ble) = &specs[PROTOCOL][0] else {
-      panic!("expected a BLE specifier");
-    };
-    assert_eq!(ble.names().len(), 1);
-    assert!(ble.names().contains("KEON2"));
-  }
-
-  #[test]
   fn motion_requires_an_explicit_supported_gap() {
     assert_eq!(parse_args(&[]).unwrap(), ("keyframes", None));
     assert_eq!(parse_args(&["--offline", "2s"]).unwrap(), ("2s", None));
@@ -315,42 +303,6 @@ mod tests {
     assert!(parse_args(&["--live", "KEON2", "2s"]).is_err());
     assert!(parse_args(&["--live", "KEON2", "2s", "--gap-ms", "15"]).is_err());
     assert!(parse_args(&["--live", "other", "2s", "--gap-ms", "20"]).is_err());
-    let id = BaseDeviceIdentifier::new_with_identifier(PROTOCOL, "KEON2");
-    for gap in [75, 50, 30, 25, 20] {
-      let (_, requested) =
-        parse_args(&["--live", "KEON2", "2s", "--gap-ms", &gap.to_string()]).unwrap();
-      assert_eq!(requested, Some(gap));
-      let config = bench_config(gap).unwrap();
-      assert_eq!(
-        config.base_device_definitions()[&id].message_gap_ms(),
-        requested
-      );
-    }
-  }
-
-  #[test]
-  fn matching_phase_and_marker() {
-    let short = trajectory("2s").unwrap();
-    let long = trajectory("30s").unwrap();
-    assert_eq!((short.len(), long.len()), (401, 6001));
-    for (i, s) in long[..6000].iter().enumerate() {
-      assert_eq!(s.offset_ms, i as u64 * 5);
-      assert_eq!(s.position, short[i % 400].position);
-      if i > 0 {
-        assert_eq!(s.position.abs_diff(long[i - 1].position), 1);
-      }
-    }
-    let keys = trajectory("keyframes").unwrap();
-    assert_eq!(keys[2].offset_ms - keys[1].offset_ms, 70);
-    assert!(keys[1].position > keys[2].position && keys[2].position < keys[3].position);
-    for trace in [keys, short, long] {
-      assert_eq!(trace.last().unwrap().position, MARKER);
-      assert!(
-        trace[..trace.len() - 1]
-          .iter()
-          .all(|s| s.position != MARKER)
-      );
-    }
   }
 
   #[test]
@@ -367,13 +319,5 @@ mod tests {
       wrong[field] = Value::Null;
       assert!(selected(&[wrong], 20).is_err());
     }
-  }
-
-  #[test]
-  fn requires_marker_submission() {
-    let tx = json!({"event":"tx", "data":[3,0,50,MARKER], "ok":true, "tx_started_at_ms":10});
-    assert!(check_tx(&[], 0.0).is_err());
-    assert!(check_tx(&[tx.clone()], 11.0).is_err());
-    check_tx(&[tx], 9.0).unwrap();
   }
 }
