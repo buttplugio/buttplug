@@ -445,10 +445,12 @@ impl<T: Peripheral + 'static> HardwareInternal for BtlePlugHardware<T> {
       }
       match result {
         Ok(()) => {
-          trace!(
-            "Sent write: {:?}, {:?} to {:?}",
-            data, write_type, characteristic
-          );
+          if !tracing::enabled!(target: "buttplug::ble_timing", tracing::Level::TRACE) {
+            trace!(
+              "Sent write: {:?}, {:?} to {:?}",
+              data, write_type, characteristic
+            );
+          }
           Ok(())
         }
         Err(e) => {

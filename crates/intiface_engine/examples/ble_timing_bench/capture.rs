@@ -60,13 +60,20 @@ pub fn install(origin: Instant) -> impl Fn() -> Vec<Value> {
     origin,
     events: events.clone(),
   };
-  tracing_subscriber::registry()
+  let subscriber = tracing_subscriber::registry()
     .with(tracing_subscriber::filter::filter_fn(|meta| {
       meta.target() == "buttplug::ble_timing"
     }))
-    .with(capture)
-    .init();
-  move || events.lock().unwrap().clone()
+    .with(capture);
+  #[cfg(not(test))]
+  subscriber.init();
+  #[cfg(test)]
+  let guard = subscriber.set_default();
+  move || {
+    #[cfg(test)]
+    let _guard = &guard;
+    events.lock().unwrap().clone()
+  }
 }
 
 #[test]
