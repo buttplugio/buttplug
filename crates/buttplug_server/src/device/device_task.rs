@@ -118,23 +118,121 @@ pub(super) async fn run_owned_device_task(
   config: DeviceTaskConfig,
   receiver: OutputReceiver,
 ) {
-  match receiver {
+  let result = match receiver {
+    OutputReceiver::Commands(mut commands) if handler.uses_paced_frames() => {
+      run_paced_frames(&hardware, handler.as_ref(), &mut commands).await
+    }
     OutputReceiver::Commands(mut commands) => {
-      run_device_task(hardware, config, &mut commands).await
+      return run_device_task(hardware, config, &mut commands).await;
     }
     OutputReceiver::Position(positions) => {
-      if let Err(err) = run_paced_positions(hardware.clone(), handler, positions).await {
-        warn!("Position dispatch failed: {err}");
-        let _ = hardware.disconnect().await;
-        if let Some(notifier) = config.disconnect_notifier
-          && !notifier.disconnect_notified.swap(true, Ordering::AcqRel)
-        {
-          let _ = notifier
-            .device_event_sender
-            .send(InternalDeviceEvent::Disconnected(notifier.identifier))
-            .await;
+      run_paced_positions(hardware.clone(), handler, positions).await
+    }
+  };
+  if let Err(err) = result {
+    warn!("Output dispatch failed: {err}");
+    let _ = hardware.disconnect().await;
+    if let Some(notifier) = config.disconnect_notifier
+      && !notifier.disconnect_notified.swap(true, Ordering::AcqRel)
+    {
+      let _ = notifier
+        .device_event_sender
+        .send(InternalDeviceEvent::Disconnected(notifier.identifier))
+        .await;
+    }
+  }
+}
+
+async fn run_paced_frames(
+  hardware: &Hardware,
+  handler: &dyn ProtocolHandler,
+  receiver: &mut Receiver<DeviceTaskMessage>,
+) -> Result<(), buttplug_core::errors::ButtplugDeviceError> {
+  let mut events = hardware.event_stream();
+  let mut pending: VecDeque<HardwareWriteCmd> = VecDeque::new();
+  let mut last = None;
+  let mut stop: Option<oneshot::Sender<()>> = None;
+  let disconnected =
+    async { while let Ok(HardwareEvent::Notification(..)) = events.recv().await {} };
+  tokio::pin!(disconnected);
+  loop {
+    if pending.is_empty() {
+      if let Some(ack) = stop.take() {
+        let _ = ack.send(());
+      }
+      select! {
+        biased;
+        _ = &mut disconnected => return Ok(()),
+        message = receiver.recv() => {
+          let Some(message) = message else { return Ok(()); };
+          stop = message.write_ack;
+          merge_frames(&mut pending, message.commands);
+        }
+        _ = async_manager::sleep(Duration::from_secs(5)), if hardware.requires_keepalive() && last.is_some() => {
+          pending.push_back(last.take().unwrap());
         }
       }
+    }
+    let permit = select! {
+      biased;
+      _ = &mut disconnected => return Ok(()),
+      permit = hardware.reserve_write() => permit,
+    };
+    // Only drain the snapshot present at grant. Later requests cannot replace a stop.
+    for _ in 0..receiver.len() {
+      if stop.is_some() {
+        break;
+      }
+      let Ok(message) = receiver.try_recv() else {
+        break;
+      };
+      stop = message.write_ack;
+      if stop.is_some() {
+        // Preserve stop order even if an older heat frame was queued first.
+        let mut required = VecDeque::new();
+        merge_frames(&mut required, message.commands);
+        pending.retain(|frame| {
+          required
+            .iter()
+            .all(|stop| stop.command_id().is_disjoint(frame.command_id()))
+        });
+        required.append(&mut pending);
+        pending = required;
+      } else {
+        merge_frames(&mut pending, message.commands);
+      }
+    }
+    let Some(target) = pending.front() else {
+      continue;
+    };
+    if let Some(prefix) = last
+      .as_ref()
+      .and_then(|previous| handler.write_before_change(previous, target))
+    {
+      hardware.write_reserved(permit, &prefix).await?;
+      last = Some(prefix);
+    } else {
+      let frame = pending.pop_front().unwrap();
+      if last.as_ref() != Some(&frame) {
+        hardware.write_reserved(permit, &frame).await?;
+        last = Some(frame);
+      }
+    }
+  }
+}
+
+fn merge_frames(pending: &mut VecDeque<HardwareWriteCmd>, commands: Vec<HardwareCommand>) {
+  for command in commands {
+    let HardwareCommand::Write(frame) = command else {
+      unreachable!("paced outputs require write frames")
+    };
+    if let Some(old) = pending
+      .iter_mut()
+      .find(|old| !old.command_id().is_disjoint(frame.command_id()))
+    {
+      *old = frame;
+    } else {
+      pending.push_back(frame);
     }
   }
 }

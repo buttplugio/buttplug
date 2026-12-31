@@ -701,9 +701,12 @@ pub(super) async fn build_device_handle(
     && outputs.next().is_none()
     && base_gap.is_some();
 
-  let configured_gap = definition
-    .message_gap_ms()
-    .or(if paced { base_gap } else { None });
+  let paced_frames = handler.uses_paced_frames();
+  let configured_gap = definition.message_gap_ms().or(if paced || paced_frames {
+    base_gap
+  } else {
+    None
+  });
   let device_wait_duration = if let Some(gap) = configured_gap {
     Some(Duration::from_millis(gap as u64))
   } else {
@@ -713,7 +716,7 @@ pub(super) async fn build_device_handle(
   tracing::trace!(
     target: "buttplug::ble_timing",
     event = "connected",
-    paced,
+    paced = paced || paced_frames,
     name = %hardware.name(),
     protocol = %identifier.protocol(),
     device_index = definition.index(),
@@ -734,8 +737,10 @@ pub(super) async fn build_device_handle(
       disconnect_notified: disconnect_notified.clone(),
     }),
   };
-  let (output, receiver) = if paced {
+  if paced || paced_frames {
     hardware.enable_write_pacing(device_wait_duration.unwrap_or_default());
+  }
+  let (output, receiver) = if paced {
     let (tx, rx) = tokio::sync::watch::channel(None);
     (
       OutputSender::Position(tx),
@@ -803,6 +808,13 @@ pub(super) async fn build_device_handle(
         }
       }
     }
+  }
+
+  if paced_frames {
+    stop_commands.sort_by_key(|cmd| match cmd {
+      ButtplugDeviceCommandMessageUnionV4::OutputCmd(cmd) => cmd.feature_index(),
+      _ => u32::MAX,
+    });
   }
 
   // Create the DeviceHandle

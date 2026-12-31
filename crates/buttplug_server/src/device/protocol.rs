@@ -209,6 +209,20 @@ pub(super) fn decode_battery_reading(
 }
 
 pub trait ProtocolHandler: Sync + Send {
+  /// Each output is a complete, replaceable write for its command ID.
+  fn uses_paced_frames(&self) -> bool {
+    false
+  }
+
+  /// Optional prerequisite before changing a previously written output frame.
+  fn write_before_change(
+    &self,
+    _last: &HardwareWriteCmd,
+    _next: &HardwareWriteCmd,
+  ) -> Option<HardwareWriteCmd> {
+    None
+  }
+
   fn keepalive_strategy(&self) -> ProtocolKeepaliveStrategy {
     ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy
   }
