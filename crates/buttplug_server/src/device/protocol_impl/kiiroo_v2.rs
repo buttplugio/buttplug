@@ -69,9 +69,9 @@ impl ProtocolHandler for KiirooV2 {
     // In the protocol, we know max speed is 99, so convert here. We have to
     // use AtomicU8 because there's no AtomicF64 yet.
     let previous_position = self.previous_position.load(Ordering::Relaxed);
+    let position = position.min(99) as u8;
     let distance = (previous_position as f64 - (position as f64)).abs() / 99f64;
-    let position = position as u8;
-    let calculated_speed = (calculate_speed(distance, duration) * 99f64) as u8;
+    let calculated_speed = ((calculate_speed(distance, duration) * 99f64) as u8).min(99);
     self.previous_position.store(position, Ordering::Relaxed);
     Ok(vec![
       HardwareWriteCmd::new(
@@ -82,5 +82,34 @@ impl ProtocolHandler for KiirooV2 {
       )
       .into(),
     ])
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::KiirooV2;
+  use crate::device::{hardware::HardwareCommand, protocol::ProtocolHandler};
+  use uuid::Uuid;
+
+  fn position_packet(protocol: &KiirooV2, position: u32, duration: u32) -> Vec<u8> {
+    let cmds = protocol
+      .handle_hw_position_with_duration_cmd(0, Uuid::nil(), position, duration)
+      .expect("command should be valid");
+    assert_eq!(cmds.len(), 1);
+    match &cmds[0] {
+      HardwareCommand::Write(write_cmd) => write_cmd.data().clone(),
+      _ => panic!("Expected a write command"),
+    }
+  }
+
+  #[test]
+  fn clamps_speed_and_position_to_99() {
+    let protocol = KiirooV2::default();
+    assert_eq!(position_packet(&protocol, 0, 500), vec![0, 0]);
+    assert_eq!(position_packet(&protocol, 99, 0), vec![99, 99]);
+    assert_eq!(position_packet(&protocol, 0, 200), vec![0, 99]);
+    let clamped = position_packet(&protocol, 300, 500);
+    assert_eq!(clamped[0], 99);
+    assert!(clamped[1] > 0 && clamped[1] <= 99);
   }
 }

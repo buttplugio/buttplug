@@ -101,20 +101,49 @@ impl ProtocolHandler for KiirooV21Initialized {
     // In the protocol, we know max speed is 99, so convert here. We have to
     // use AtomicU8 because there's no AtomicF64 yet.
     let previous_position = self.previous_position.load(Ordering::Relaxed);
+    let position = position.min(99) as u8;
     let distance = (previous_position as f64 - (position as f64)).abs() / 99f64;
-    let calculated_speed = (calculate_speed(distance, duration) * 99f64) as u8;
+    let calculated_speed = ((calculate_speed(distance, duration) * 99f64) as u8).min(99);
 
-    self
-      .previous_position
-      .store(position as u8, Ordering::Relaxed);
+    self.previous_position.store(position, Ordering::Relaxed);
     Ok(vec![
       HardwareWriteCmd::new(
         &[feature_id],
         Endpoint::Tx,
-        [0x03, 0x00, calculated_speed, position as u8].to_vec(),
+        [0x03, 0x00, calculated_speed, position].to_vec(),
         false,
       )
       .into(),
     ])
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::KiirooV21Initialized;
+  use crate::device::{hardware::HardwareCommand, protocol::ProtocolHandler};
+  use uuid::Uuid;
+
+  fn position_packet(protocol: &KiirooV21Initialized, position: u32, duration: u32) -> Vec<u8> {
+    let cmds = protocol
+      .handle_hw_position_with_duration_cmd(0, Uuid::nil(), position, duration)
+      .expect("command should be valid");
+    assert_eq!(cmds.len(), 1);
+    match &cmds[0] {
+      HardwareCommand::Write(write_cmd) => write_cmd.data().clone(),
+      _ => panic!("Expected a write command"),
+    }
+  }
+
+  #[test]
+  fn clamps_speed_and_position_to_99() {
+    let protocol = KiirooV21Initialized::default();
+    assert_eq!(position_packet(&protocol, 0, 500), vec![0x03, 0x00, 0, 0]);
+    assert_eq!(position_packet(&protocol, 99, 0), vec![0x03, 0x00, 99, 99]);
+    assert_eq!(position_packet(&protocol, 0, 200), vec![0x03, 0x00, 99, 0]);
+    let clamped = position_packet(&protocol, 300, 500);
+    assert_eq!(clamped[0..2], [0x03, 0x00]);
+    assert!(clamped[2] > 0 && clamped[2] <= 99);
+    assert_eq!(clamped[3], 99);
   }
 }

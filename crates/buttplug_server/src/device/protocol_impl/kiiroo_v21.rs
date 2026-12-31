@@ -74,9 +74,9 @@ impl ProtocolHandler for KiirooV21 {
     // In the protocol, we know max speed is 99, so convert here. We have to
     // use AtomicU8 because there's no AtomicF64 yet.
     let previous_position = self.previous_position.load(Relaxed);
+    let position = position.min(99) as u8;
     let distance = (previous_position as f64 - (position as f64)).abs() / 99f64;
-    let position = position as u8;
-    let speed = (calculate_speed(distance, duration) * 99f64) as u8;
+    let speed = ((calculate_speed(distance, duration) * 99f64) as u8).min(99);
     self.previous_position.store(position, Relaxed);
     Ok(vec![
       HardwareWriteCmd::new(
@@ -237,4 +237,81 @@ impl ProtocolHandler for KiirooV21 {
     .boxed()
   }
   */
+}
+
+#[cfg(test)]
+mod tests {
+  use super::KiirooV21;
+  use crate::device::{hardware::HardwareCommand, protocol::ProtocolHandler};
+  use uuid::Uuid;
+
+  fn position_packet(protocol: &KiirooV21, position: u32, duration: u32) -> Vec<u8> {
+    let cmds = protocol
+      .handle_hw_position_with_duration_cmd(0, Uuid::nil(), position, duration)
+      .expect("command should be valid");
+    assert_eq!(cmds.len(), 1);
+    match &cmds[0] {
+      HardwareCommand::Write(write_cmd) => write_cmd.data().clone(),
+      _ => panic!("Expected a write command"),
+    }
+  }
+
+  #[test]
+  fn zero_distance_encodes_zero_speed() {
+    let protocol = KiirooV21::default();
+    assert_eq!(position_packet(&protocol, 0, 500), vec![0x03, 0x00, 0, 0]);
+    let _ = position_packet(&protocol, 50, 500);
+    assert_eq!(position_packet(&protocol, 50, 500), vec![0x03, 0x00, 0, 50]);
+  }
+
+  #[test]
+  fn zero_duration_encodes_max_speed_99() {
+    let protocol = KiirooV21::default();
+    assert_eq!(position_packet(&protocol, 99, 0), vec![0x03, 0x00, 99, 99]);
+  }
+
+  #[test]
+  fn normal_speed_strokes_encode_expected_range() {
+    let protocol = KiirooV21::default();
+    let slow = position_packet(&protocol, 99, 500);
+    assert_eq!(slow[0..2], [0x03, 0x00]);
+    assert_eq!(slow[3], 99);
+    assert!(slow[2] > 0 && slow[2] < 99, "500ms speed was {}", slow[2]);
+
+    let fast = position_packet(&protocol, 0, 250);
+    assert_eq!(fast[0..2], [0x03, 0x00]);
+    assert_eq!(fast[3], 0);
+    assert!(
+      fast[2] > slow[2] && fast[2] < 99,
+      "250ms speed was {}",
+      fast[2]
+    );
+  }
+
+  #[test]
+  fn overspeed_strokes_clamp_speed_byte_to_99() {
+    let protocol = KiirooV21::default();
+    let mut target = 99;
+    for duration in [210, 209, 200, 195, 150, 110] {
+      let pkt = position_packet(&protocol, target, duration);
+      assert_eq!(pkt[0..2], [0x03, 0x00]);
+      assert!(
+        pkt[2] <= 99,
+        "duration {duration}ms produced out-of-range speed byte {}",
+        pkt[2]
+      );
+      assert_eq!(pkt[2], 99);
+      assert_eq!(pkt[3], target as u8);
+      target = if target == 99 { 0 } else { 99 };
+    }
+  }
+
+  #[test]
+  fn position_is_clamped_to_99() {
+    let protocol = KiirooV21::default();
+    let pkt = position_packet(&protocol, 300, 500);
+    assert_eq!(pkt[0..2], [0x03, 0x00]);
+    assert!(pkt[2] > 0 && pkt[2] <= 99);
+    assert_eq!(pkt[3], 99);
+  }
 }
