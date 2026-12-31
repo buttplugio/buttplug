@@ -99,6 +99,8 @@ mod device_handle;
 mod device_task;
 pub mod hardware;
 mod output_observation;
+#[cfg(test)]
+mod position_tests;
 pub mod protocol;
 pub mod protocol_impl;
 mod server_device_manager;

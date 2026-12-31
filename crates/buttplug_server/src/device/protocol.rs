@@ -213,6 +213,12 @@ pub trait ProtocolHandler: Sync + Send {
     ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy
   }
 
+  /// Whether position pacing is supported for a single `HwPositionWithDuration`
+  /// output feature that produces one write per call and no output stop packets.
+  fn supports_position_pacing(&self) -> bool {
+    false
+  }
+
   fn handle_message(
     &self,
     message: &ButtplugDeviceCommandMessageUnionV4,

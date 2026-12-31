@@ -1,7 +1,7 @@
 {
   "version": {
     "major": 5,
-    "minor": 97
+    "minor": 98
   },
   "protocols": {
     "activejoy": {
@@ -13359,6 +13359,7 @@
             "KEON2",
             "Wild Life Limited Edition"
           ],
+          "message_gap_ms": 20,
           "name": "Kiiroo Keon 2"
         }
       ],

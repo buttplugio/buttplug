@@ -427,8 +427,23 @@ impl<T: Peripheral + 'static> HardwareInternal for BtlePlugHardware<T> {
     }
 
     let data = msg.data().clone();
+    let requested_with_response = msg.write_with_response();
     async move {
-      match device.write(&characteristic, &data, write_type).await {
+      let started = tracing::enabled!(target: "buttplug::ble_timing", tracing::Level::TRACE)
+        .then(std::time::Instant::now);
+      let result = device.write(&characteristic, &data, write_type).await;
+      if let Some(started) = started {
+        tracing::trace!(
+          target: "buttplug::ble_timing",
+          event = "tx",
+          elapsed_ns = started.elapsed().as_nanos() as u64,
+          requested_with_response,
+          actual_with_response = write_type == WriteType::WithResponse,
+          data = data.as_slice(),
+          ok = result.is_ok(),
+        );
+      }
+      match result {
         Ok(()) => {
           trace!(
             "Sent write: {:?}, {:?} to {:?}",

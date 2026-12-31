@@ -6,8 +6,15 @@
 // for full license information.
 
 pub mod communication;
+mod pacer;
 pub mod simulated;
-use std::{collections::HashSet, fmt::Debug, sync::Arc, time::Duration};
+pub(crate) use pacer::WritePermit;
+use std::{
+  collections::HashSet,
+  fmt::Debug,
+  sync::{Arc, OnceLock},
+  time::Duration,
+};
 
 use async_trait::async_trait;
 use buttplug_core::errors::ButtplugDeviceError;
@@ -76,6 +83,8 @@ pub struct HardwareWriteCmd {
   /// Only used with Bluetooth LE writing. If true, use WriteWithResponse commands when sending data to device.
   #[getset(get_copy = "pub")]
   write_with_response: bool,
+  #[serde(skip)]
+  post_delay: Duration,
 }
 
 impl PartialEq for HardwareWriteCmd {
@@ -99,7 +108,14 @@ impl HardwareWriteCmd {
       endpoint,
       data,
       write_with_response,
+      post_delay: Duration::ZERO,
     }
+  }
+
+  /// Minimum quiet time after this attempt on paced hardware.
+  pub fn with_post_delay(mut self, delay: Duration) -> Self {
+    self.post_delay = delay;
+    self
   }
 }
 
@@ -281,7 +297,8 @@ pub struct Hardware {
   #[getset(get_copy = "pub")]
   message_gap: Option<Duration>,
   ///  Internal implementation details
-  internal_impl: Box<dyn HardwareInternal>,
+  internal_impl: Arc<dyn HardwareInternal>,
+  write_pacer: OnceLock<pacer::WritePacer>,
   /// Requires a keepalive signal to be sent by the Server Device class
   #[getset(get_copy = "pub")]
   requires_keepalive: bool,
@@ -302,7 +319,8 @@ impl Hardware {
       address: address.to_owned(),
       endpoints: endpoints.into(),
       message_gap: *message_gap,
-      internal_impl,
+      internal_impl: internal_impl.into(),
+      write_pacer: OnceLock::new(),
       requires_keepalive,
       definition_selection: None,
       last_write_time: Arc::new(RwLock::new(Instant::now())),
@@ -357,6 +375,9 @@ impl Hardware {
     &self,
     msg: &HardwareWriteCmd,
   ) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
+    if self.write_pacer.get().is_some() {
+      return self.paced_write(None, msg);
+    }
     let write_fut = self.internal_impl.write_value(msg);
     if self.requires_keepalive {
       let last_write_time = self.last_write_time.clone();

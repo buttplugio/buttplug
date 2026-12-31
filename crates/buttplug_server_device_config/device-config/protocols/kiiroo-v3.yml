@@ -34,6 +34,7 @@ configurations:
       - KEON2
       - Wild Life Limited Edition
     name: Kiiroo Keon 2
+    message_gap_ms: 20
     features:
       - id: b7bd2527-b0a5-465f-98d9-f6b55aa9645b
         output:

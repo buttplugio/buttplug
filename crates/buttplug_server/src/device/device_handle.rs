@@ -115,6 +115,12 @@ pub enum DeviceEvent {
   Disconnected(UserDeviceIdentifier),
 }
 
+#[derive(Clone)]
+enum OutputSender {
+  Commands(Sender<DeviceTaskMessage>),
+  Position(tokio::sync::watch::Sender<Option<CheckedOutputCmdV4>>),
+}
+
 /// Handle for communicating with a device.
 ///
 /// DeviceHandle owns the device state directly and handles all command
@@ -128,7 +134,7 @@ pub struct DeviceHandle {
   legacy_attributes: ServerDeviceAttributes,
   last_output_command: Arc<DashMap<Uuid, CheckedOutputCmdV4>>,
   stop_commands: Arc<Vec<ButtplugDeviceCommandMessageUnionV4>>,
-  internal_hw_msg_sender: Sender<DeviceTaskMessage>,
+  output: OutputSender,
   device_event_sender: Sender<InternalDeviceEvent>,
   disconnect_notified: Arc<AtomicBool>,
   output_observation_sender: Option<broadcast::Sender<OutputObservation>>,
@@ -137,13 +143,13 @@ pub struct DeviceHandle {
 
 impl DeviceHandle {
   /// Create a new DeviceHandle with direct ownership of device state
-  pub(crate) fn new(
+  fn new(
     hardware: Arc<Hardware>,
     handler: Arc<dyn ProtocolHandler>,
     definition: ServerDeviceDefinition,
     identifier: UserDeviceIdentifier,
     stop_commands: Vec<ButtplugDeviceCommandMessageUnionV4>,
-    internal_hw_msg_sender: Sender<DeviceTaskMessage>,
+    output: OutputSender,
     device_event_sender: Sender<InternalDeviceEvent>,
     disconnect_notified: Arc<AtomicBool>,
     output_observation_sender: Option<broadcast::Sender<OutputObservation>>,
@@ -157,7 +163,7 @@ impl DeviceHandle {
       identifier,
       last_output_command: Arc::new(DashMap::new()),
       stop_commands: Arc::new(stop_commands),
-      internal_hw_msg_sender,
+      output,
       device_event_sender,
       disconnect_notified,
       output_observation_sender,
@@ -271,6 +277,9 @@ impl DeviceHandle {
 
   /// Disconnect from the device
   pub fn disconnect(&self) -> ButtplugResultFuture {
+    if let OutputSender::Position(position) = &self.output {
+      position.send_replace(None);
+    }
     let hardware_disconnect = self.hardware.disconnect();
     let task_group = self.task_group.clone();
     let device_event_sender = self.device_event_sender.clone();
@@ -327,13 +336,16 @@ impl DeviceHandle {
     if let Some(last_msg) = self.last_output_command.get(&msg.feature_id())
       && *last_msg == *msg
     {
-      trace!("No commands generated for incoming device packet, skipping and returning success.");
       return None;
     }
     self
       .last_output_command
       .insert(msg.feature_id(), msg.clone());
+    self.observe_output(msg);
+    Some(self.handler.handle_output_cmd(msg).map_err(|e| e.into()))
+  }
 
+  fn observe_output(&self, msg: &CheckedOutputCmdV4) {
     if let Some(sender) = &self.output_observation_sender {
       // OutputType derives Display via strum, producing clean names like "Vibrate", "Rotate".
       // The design uses format!("{:?}") but to_string() is preferred for clean output.
@@ -344,20 +356,32 @@ impl DeviceHandle {
         value: msg.output_command().value() as f64,
       });
     }
-
-    Some(self.handler.handle_output_cmd(msg).map_err(|e| e.into()))
   }
 
   fn handle_outputcmd_v4(&self, msg: &CheckedOutputCmdV4) -> ButtplugServerResultFuture {
-    match self.output_cmd_hardware_commands(msg) {
-      None => future::ready(Ok(message::OkV0::default().into())).boxed(),
-      Some(Ok(commands)) => self.handle_hardware_commands(commands),
-      Some(Err(err)) => future::ready(Err(err)).boxed(),
-    }
-  }
-
-  fn handle_hardware_commands(&self, commands: Vec<HardwareCommand>) -> ButtplugServerResultFuture {
-    let sender = self.internal_hw_msg_sender.clone();
+    let sender = match &self.output {
+      OutputSender::Position(position) => {
+        if position.is_closed() || self.disconnect_notified.load(Ordering::Acquire) {
+          return ButtplugDeviceError::DeviceNotConnected(self.name().to_string()).into();
+        }
+        if position.send_if_modified(|current| {
+          if current.as_ref() == Some(msg) {
+            return false;
+          }
+          *current = Some(msg.clone());
+          true
+        }) {
+          self.observe_output(msg);
+        }
+        return future::ready(Ok(message::OkV0::default().into())).boxed();
+      }
+      OutputSender::Commands(sender) => sender.clone(),
+    };
+    let commands = match self.output_cmd_hardware_commands(msg) {
+      None => return future::ready(Ok(message::OkV0::default().into())).boxed(),
+      Some(Ok(commands)) => commands,
+      Some(Err(err)) => return future::ready(Err(err)).boxed(),
+    };
     async move {
       let _ = sender
         .send(DeviceTaskMessage::fire_and_forget(commands))
@@ -377,24 +401,40 @@ impl DeviceHandle {
       )
       .into();
     }
-    let sender = self.internal_hw_msg_sender.clone();
-    // Accumulate every per-feature stop OutputCmd into a single
-    // write-acknowledged batch so the stop resolves only once the write has
-    // reached hardware. Shutdown order is stop-then-disconnect, so without this
-    // the disconnect would routinely beat the batched write and drop it.
-    let mut hardware_commands: Vec<HardwareCommand> = Vec::new();
-    if msg.outputs() {
-      for stop_msg in self.stop_commands.iter() {
-        if let ButtplugDeviceCommandMessageUnionV4::OutputCmd(checked) = stop_msg
-          && msg
-            .feature_index()
-            .is_none_or(|i| i == checked.feature_index())
-          && let Some(Ok(cmds)) = self.output_cmd_hardware_commands(checked)
-        {
-          hardware_commands.extend(cmds);
+    let mut hardware_commands = Vec::new();
+    let sender = match &self.output {
+      OutputSender::Position(position) => {
+        if msg.outputs() {
+          position.send_if_modified(|target| {
+            if target
+              .as_ref()
+              .is_some_and(|cmd| msg.feature_index().is_none_or(|i| i == cmd.feature_index()))
+            {
+              *target = None;
+              true
+            } else {
+              false
+            }
+          });
         }
+        None
       }
-    }
+      OutputSender::Commands(sender) => {
+        if msg.outputs() {
+          for stop_msg in self.stop_commands.iter() {
+            if let ButtplugDeviceCommandMessageUnionV4::OutputCmd(checked) = stop_msg
+              && msg
+                .feature_index()
+                .is_none_or(|i| i == checked.feature_index())
+              && let Some(Ok(cmds)) = self.output_cmd_hardware_commands(checked)
+            {
+              hardware_commands.extend(cmds);
+            }
+          }
+        }
+        Some(sender.clone())
+      }
+    };
     let input_futs: Vec<_> = if msg.inputs() {
       self
         .definition
@@ -434,9 +474,9 @@ impl DeviceHandle {
         let _ = fut.await;
       }
 
-      if hardware_commands.is_empty() {
+      let Some(sender) = sender.filter(|_| !hardware_commands.is_empty()) else {
         return Ok(message::OkV0::default().into());
-      }
+      };
 
       let (message, ack) = DeviceTaskMessage::acknowledged(hardware_commands);
       if sender.send(message).await.is_err() {
@@ -637,13 +677,48 @@ pub(super) async fn build_device_handle(
 
   // Create the hardware command channel and spawn the device task
   let task_group = TaskGroup::new();
-  let (internal_hw_msg_sender, internal_hw_msg_recv) = channel::<DeviceTaskMessage>(1024);
+  let mut outputs = definition
+    .features()
+    .values()
+    .flat_map(|feature| feature.output.iter());
+  let base_gap = device_config_manager
+    .base_device_definitions()
+    .get(&buttplug_server_device_config::BaseDeviceIdentifier::new(
+      identifier.protocol(),
+      identifier.identifier(),
+    ))
+    .and_then(|base| base.message_gap_ms());
+  let paced = handler.supports_position_pacing()
+    && !requires_keepalive
+    && !matches!(
+      strategy,
+      ProtocolKeepaliveStrategy::RepeatLastPacketStrategyWithTiming(_)
+    )
+    && matches!(
+      outputs.next(),
+      Some(ServerDeviceFeatureOutput::HwPositionWithDuration(_))
+    )
+    && outputs.next().is_none()
+    && base_gap.is_some();
 
-  let device_wait_duration = if let Some(gap) = definition.message_gap_ms() {
+  let configured_gap = definition
+    .message_gap_ms()
+    .or(if paced { base_gap } else { None });
+  let device_wait_duration = if let Some(gap) = configured_gap {
     Some(Duration::from_millis(gap as u64))
   } else {
     hardware.message_gap()
   };
+
+  tracing::trace!(
+    target: "buttplug::ble_timing",
+    event = "connected",
+    paced,
+    name = %hardware.name(),
+    protocol = %identifier.protocol(),
+    device_index = definition.index(),
+    gap_ms = device_wait_duration.unwrap_or_default().as_millis() as u64,
+  );
 
   let disconnect_notified = Arc::new(AtomicBool::new(false));
 
@@ -659,14 +734,23 @@ pub(super) async fn build_device_handle(
       disconnect_notified: disconnect_notified.clone(),
     }),
   };
+  let (output, receiver) = if paced {
+    hardware.enable_write_pacing(device_wait_duration.unwrap_or_default());
+    let (tx, rx) = tokio::sync::watch::channel(None);
+    (
+      OutputSender::Position(tx),
+      super::device_task::OutputReceiver::Position(rx),
+    )
+  } else {
+    let (tx, rx) = channel(1024);
+    (
+      OutputSender::Commands(tx),
+      super::device_task::OutputReceiver::Commands(rx),
+    )
+  };
   task_group
     .spawn(task_span!("DeviceTask"), move || {
-      run_owned_device_task(
-        task_hardware,
-        task_handler,
-        task_config,
-        internal_hw_msg_recv,
-      )
+      run_owned_device_task(task_hardware, task_handler, task_config, receiver)
     })
     .map_err(|_| {
       ButtplugDeviceError::DeviceConnectionError(
@@ -728,7 +812,7 @@ pub(super) async fn build_device_handle(
     definition.clone(),
     identifier,
     stop_commands,
-    internal_hw_msg_sender,
+    output,
     device_event_sender.clone(),
     disconnect_notified.clone(),
     output_observation_sender,

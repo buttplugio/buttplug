@@ -87,6 +87,10 @@ impl Default for KiirooV3 {
 }
 
 impl ProtocolHandler for KiirooV3 {
+  fn supports_position_pacing(&self) -> bool {
+    true
+  }
+
   fn handle_hw_position_with_duration_cmd(
     &self,
     _feature_index: u32,
