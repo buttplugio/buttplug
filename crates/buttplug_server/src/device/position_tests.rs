@@ -95,9 +95,10 @@ impl HardwareInternal for MockKeon {
 
   fn read_value(
     &self,
-    _: &HardwareReadCmd,
+    cmd: &HardwareReadCmd,
   ) -> BoxFuture<'static, Result<HardwareReading, ButtplugDeviceError>> {
-    unreachable!()
+    assert_eq!(cmd.endpoint(), Endpoint::RxBLEBattery);
+    Box::pin(async { Err(ButtplugDeviceError::DeviceNotConnected("idle read".into())) })
   }
   fn subscribe(
     &self,
@@ -114,6 +115,13 @@ impl HardwareInternal for MockKeon {
 }
 
 async fn keon(requires_keepalive: bool) -> (DeviceHandle, mpsc::UnboundedReceiver<Write>) {
+  keon_with_events(requires_keepalive, mpsc::channel(1).0).await
+}
+
+async fn keon_with_events(
+  requires_keepalive: bool,
+  events: mpsc::Sender<super::InternalDeviceEvent>,
+) -> (DeviceHandle, mpsc::UnboundedReceiver<Write>) {
   let base = load_protocol_configs(&None, &None, false)
     .unwrap()
     .finish()
@@ -133,15 +141,9 @@ async fn keon(requires_keepalive: bool) -> (DeviceHandle, mpsc::UnboundedReceive
     vec![mock.specifier()],
     Box::new(KiirooV3Identifier::default()),
   );
-  let device = build_device_handle(
-    base.into(),
-    Box::new(mock),
-    vec![protocol],
-    mpsc::channel(1).0,
-    None,
-  )
-  .await
-  .unwrap();
+  let device = build_device_handle(base.into(), Box::new(mock), vec![protocol], events, None)
+    .await
+    .unwrap();
   (device, receiver)
 }
 
@@ -221,6 +223,26 @@ async fn feature_stop_cancels_pending_position_and_allows_identical_resume() {
     .await
     .send(())
     .unwrap();
+  device.disconnect().await.unwrap();
+}
+
+#[tokio::test]
+async fn idle_battery_failure_notifies_manager_without_replaying_motion() {
+  let (tx, mut events) = mpsc::channel(1);
+  let (device, mut writes) = keon_with_events(true, tx).await;
+  position(&device, 100).await;
+  expect_write(&mut writes, [3, 0, 100, 100])
+    .await
+    .send(())
+    .unwrap();
+  let event = timeout(Duration::from_secs(7), events.recv())
+    .await
+    .unwrap()
+    .unwrap();
+  assert!(
+    matches!(event, super::InternalDeviceEvent::Disconnected(id) if &id == device.identifier())
+  );
+  assert!(writes.is_empty());
   device.disconnect().await.unwrap();
 }
 

@@ -293,8 +293,8 @@ async fn run_paced_positions(
   let disconnected = wait_for_disconnect(hardware.event_stream());
   tokio::pin!(disconnected);
   let mut last = None;
-  // A submitted destination is not a position measurement. After stop, keep the
-  // link active with a standard GATT read instead of reissuing a motion command.
+  // A submitted destination is not a position measurement. Prefer a GATT read
+  // to replaying motion, even if the client never sent an explicit stop.
   let idle_read = config.requires_keepalive
     && matches!(
       config.keepalive_strategy,
@@ -312,15 +312,15 @@ async fn run_paced_positions(
         if positions.borrow().is_none() { last = None; continue; }
         None
       }
-      packet = config.paced_keepalive(last.as_ref()) => Some(packet.clone()),
+      packet = config.paced_keepalive(last.as_ref()), if !idle_read => Some(packet.clone()),
       result = async {
         async_manager::sleep(Duration::from_secs(5)).await;
         let read = super::hardware::HardwareReadCmd::new(
           uuid::Uuid::nil(), buttplug_server_device_config::Endpoint::RxBLEBattery, 1, 0,
         );
         hardware.read_value(&read).await
-      }, if idle_read && last.is_none() => {
-        if let Err(err) = result { warn!("Idle battery read failed: {err}"); }
+      }, if idle_read => {
+        result?;
         continue;
       }
     };
