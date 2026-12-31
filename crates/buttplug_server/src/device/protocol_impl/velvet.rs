@@ -17,12 +17,14 @@
 //! - All writes share the device gap. Heat and motor switches also need settling time.
 
 use async_trait::async_trait;
+use buttplug_core::util::async_manager;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use std::{
   sync::{Arc, Mutex},
   time::Duration,
 };
+use tokio::sync::broadcast::{Receiver, error::RecvError};
 use uuid::{Uuid, uuid};
 
 use buttplug_core::errors::ButtplugDeviceError;
@@ -100,9 +102,12 @@ impl ProtocolHandler for Velvet {
     if !self.dual {
       return None;
     }
-    let active = |cmd: &HardwareWriteCmd| (cmd.data()[4] != 0, cmd.data()[5] != 0);
-    let before = active(last);
-    let after = active(next);
+    let active = |cmd: &HardwareWriteCmd| match cmd.data().as_slice() {
+      [0xb0, 3, 0, 0, inner, outer, 0xaa] => Some((*inner != 0, *outer != 0)),
+      _ => None,
+    };
+    let before = active(last)?;
+    let after = active(next)?;
     if before != (false, false) && after != (false, false) && before != after {
       Some(motor_frame([0, 0]).with_post_delay(SWITCH_DELAY))
     } else {
@@ -116,6 +121,13 @@ impl ProtocolHandler for Velvet {
     _: Uuid,
     speed: u32,
   ) -> Result<Vec<HardwareCommand>, ButtplugDeviceError> {
+    let motor_count = if self.dual { 2 } else { 1 };
+    if feature_index >= motor_count {
+      return Err(ButtplugDeviceError::DeviceFeatureIndexError(
+        motor_count,
+        feature_index,
+      ));
+    }
     let mut motors = self.motors.lock().unwrap();
     motors[feature_index as usize] = speed.min(255) as u8;
     let mut frame = motor_frame(*motors);
@@ -150,7 +162,7 @@ impl ProtocolHandler for Velvet {
     feature_index: u32,
     feature_id: Uuid,
   ) -> BoxFuture<'_, Result<InputReadingV4, ButtplugDeviceError>> {
-    let mut events = device.event_stream();
+    let events = device.event_stream();
     async move {
       device
         .subscribe(&HardwareSubscribeCmd::new(feature_id, Endpoint::Rx))
@@ -164,27 +176,115 @@ impl ProtocolHandler for Velvet {
         ))
         .await?;
       // The toy also pushes its battery unprompted (~every 15 s); either reply will do.
-      while let Ok(event) = events.recv().await {
-        match event {
-          HardwareEvent::Notification(_, endpoint, data) => {
-            if endpoint != Endpoint::Rx || data.len() < 6 || data[0] != 0xb0 || data[1] != 0x00 {
-              continue;
-            }
-            let pct = data[5].min(100);
-            return Ok(InputReadingV4::new(
-              device_index,
-              feature_index,
-              InputTypeReading::Battery(InputValue::new(pct)),
-            ));
-          }
-          HardwareEvent::Disconnected(_) => break,
-        }
-      }
-      Err(ButtplugDeviceError::ProtocolSpecificError(
-        "Velvet".to_owned(),
-        "Velvet toy disconnected while reading the battery.".to_owned(),
+      let pct = battery_reply(events, Duration::from_secs(20)).await?;
+      Ok(InputReadingV4::new(
+        device_index,
+        feature_index,
+        InputTypeReading::Battery(InputValue::new(pct)),
       ))
     }
     .boxed()
+  }
+}
+
+async fn battery_reply(
+  mut events: Receiver<HardwareEvent>,
+  timeout: Duration,
+) -> Result<u8, ButtplugDeviceError> {
+  let deadline = async_manager::sleep(timeout);
+  tokio::pin!(deadline);
+  loop {
+    let event = tokio::select! {
+      biased;
+      _ = &mut deadline => return Err(ButtplugDeviceError::ProtocolSpecificError(
+        "Velvet".to_owned(),
+        "Timed out waiting for a battery reply.".to_owned(),
+      )),
+      event = events.recv() => event,
+    };
+    match event {
+      Ok(HardwareEvent::Notification(_, Endpoint::Rx, data)) => {
+        if let [0xb0, 0, _, _, _, pct, ..] = data.as_slice() {
+          return Ok((*pct).min(100));
+        }
+      }
+      Ok(HardwareEvent::Notification(..)) | Err(RecvError::Lagged(_)) => continue,
+      Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => {
+        return Err(ButtplugDeviceError::ProtocolSpecificError(
+          "Velvet".to_owned(),
+          "Velvet toy disconnected while reading the battery.".to_owned(),
+        ));
+      }
+    }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use tokio::sync::broadcast;
+
+  #[test]
+  fn invalid_motor_indices_leave_state_unchanged() {
+    for (dual, index) in [(false, 1), (true, 2), (true, u32::MAX)] {
+      let velvet = Velvet {
+        dual,
+        motors: Mutex::new([42, 0]),
+      };
+      assert!(matches!(
+        velvet.handle_output_vibrate_cmd(index, Uuid::nil(), 99),
+        Err(ButtplugDeviceError::DeviceFeatureIndexError(_, i)) if i == index
+      ));
+      assert_eq!(*velvet.motors.lock().unwrap(), [42, 0]);
+    }
+  }
+
+  #[test]
+  fn only_motor_frames_trigger_switches() {
+    let velvet = Velvet {
+      dual: true,
+      motors: Mutex::new([0; 2]),
+    };
+    let outer = motor_frame([42, 0]);
+    assert!(
+      velvet
+        .write_before_change(&outer, &motor_frame([0, 42]))
+        .is_some()
+    );
+    for data in [
+      vec![0xb0, 0],
+      vec![0xb0, 4, 1, 0, 2, 0],
+      vec![0xb0, 3, 0, 0, 42, 0, 0],
+    ] {
+      let invalid = HardwareWriteCmd::new(&[MOTOR_COMMAND_ID], Endpoint::Tx, data, false);
+      assert!(velvet.write_before_change(&outer, &invalid).is_none());
+      assert!(velvet.write_before_change(&invalid, &outer).is_none());
+    }
+  }
+
+  #[tokio::test]
+  async fn battery_reply_recovers_from_lag_and_clamps_percentage() {
+    let (tx, rx) = broadcast::channel(2);
+    for data in [vec![], vec![0xb0, 0], vec![0xb0, 0, 0, 0, 0, 255]] {
+      tx.send(HardwareEvent::Notification(
+        String::new(),
+        Endpoint::Rx,
+        data,
+      ))
+      .unwrap();
+    }
+    assert_eq!(
+      battery_reply(rx, Duration::from_secs(1)).await.unwrap(),
+      100
+    );
+  }
+
+  #[tokio::test]
+  async fn battery_reply_times_out_on_an_open_channel() {
+    let (_tx, rx) = broadcast::channel(1);
+    assert!(matches!(
+      battery_reply(rx, Duration::from_millis(10)).await,
+      Err(ButtplugDeviceError::ProtocolSpecificError(_, reason)) if reason.contains("Timed out")
+    ));
   }
 }

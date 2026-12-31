@@ -1,5 +1,4 @@
-# Velvet Ember (motor + heat): the firmware drops a frame sent right after a heat
-# frame, so a stop must space motor-off and heat-off (250 ms message gap, see velvet.yml).
+# Ember heat writes impose a 250 ms settling time. Stop the motor before switching off heat.
 devices:
   - identifier:
       name: "VR-Ember"

@@ -203,6 +203,46 @@ async fn start_switch(
 }
 
 #[tokio::test]
+async fn eclipse_vector_starts_both_motors_in_one_frame() {
+  use crate::message::checked_output_vec_cmd::CheckedOutputVecCmdV4;
+  let (device, mut writes) = velvet("VR-Eclipse").await;
+  let index = device.definition().index();
+  let outputs = (0..2)
+    .map(|feature| {
+      CheckedOutputCmdV4::new(
+        1,
+        index,
+        feature,
+        device.definition().features()[&feature].id(),
+        OutputCommand::Vibrate(OutputValue::new(128)),
+      )
+    })
+    .collect();
+  device
+    .parse_message(CheckedOutputVecCmdV4::new(1, index, outputs).into())
+    .await
+    .unwrap();
+  expect_write(&mut writes, &[0xb0, 3, 0, 0, 128, 128, 0xaa]).await;
+  device.disconnect().await.unwrap();
+}
+
+#[tokio::test]
+async fn ember_heat_stop_does_not_wait_for_pending_motor() {
+  let (device, mut writes) = velvet("VR-Ember").await;
+  output(&device, 1, OutputCommand::Temperature(OutputValue::new(2))).await;
+  expect_write(&mut writes, HEAT_HIGH).await;
+  output(&device, 0, OutputCommand::Vibrate(OutputValue::new(40))).await;
+  device
+    .stop(&StopCmdV4::new(Some(0), Some(1), false, true))
+    .await
+    .unwrap();
+  expect_write(&mut writes, &[0xb0, 4, 0, 0, 0, 0]).await;
+  assert!(writes.is_empty());
+  expect_write(&mut writes, &[0xb0, 3, 0, 0, 0, 40, 0xaa]).await;
+  device.disconnect().await.unwrap();
+}
+
+#[tokio::test]
 async fn pixie_spaces_consecutive_strength_changes() {
   let (device, mut writes) = velvet("VR-Pixie").await;
   output(&device, 0, OutputCommand::Vibrate(OutputValue::new(40))).await;

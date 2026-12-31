@@ -21,7 +21,7 @@ use std::{
   time::Duration,
 };
 
-use buttplug_core::util::async_manager;
+use buttplug_core::{errors::ButtplugDeviceError, util::async_manager};
 use buttplug_server_device_config::UserDeviceIdentifier;
 use futures::future;
 use tokio::{
@@ -86,6 +86,7 @@ impl DeviceTaskMessage {
 /// Context for reporting a terminal disconnect from the device task when the
 /// underlying hardware fails (e.g. keepalive write fails on a dropped BLE link)
 /// without emitting a HardwareEvent::Disconnected.
+#[derive(Clone)]
 pub struct DeviceTaskDisconnectNotifier {
   pub device_event_sender: Sender<InternalDeviceEvent>,
   pub identifier: UserDeviceIdentifier,
@@ -118,21 +119,22 @@ pub(super) async fn run_owned_device_task(
   config: DeviceTaskConfig,
   receiver: OutputReceiver,
 ) {
+  let notifier = config.disconnect_notifier.clone();
   let result = match receiver {
     OutputReceiver::Commands(mut commands) if handler.uses_paced_frames() => {
-      run_paced_frames(&hardware, handler.as_ref(), &mut commands).await
+      run_paced_frames(&hardware, handler.as_ref(), &mut commands, &config).await
     }
     OutputReceiver::Commands(mut commands) => {
       return run_device_task(hardware, config, &mut commands).await;
     }
     OutputReceiver::Position(positions) => {
-      run_paced_positions(hardware.clone(), handler, positions).await
+      run_paced_positions(hardware.clone(), handler, positions, config).await
     }
   };
   if let Err(err) = result {
     warn!("Output dispatch failed: {err}");
     let _ = hardware.disconnect().await;
-    if let Some(notifier) = config.disconnect_notifier
+    if let Some(notifier) = notifier
       && !notifier.disconnect_notified.swap(true, Ordering::AcqRel)
     {
       let _ = notifier
@@ -143,34 +145,65 @@ pub(super) async fn run_owned_device_task(
   }
 }
 
+async fn wait_for_disconnect(mut events: tokio::sync::broadcast::Receiver<HardwareEvent>) {
+  use tokio::sync::broadcast::error::RecvError;
+  loop {
+    match events.recv().await {
+      Ok(HardwareEvent::Notification(..)) | Err(RecvError::Lagged(_)) => continue,
+      Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => return,
+    }
+  }
+}
+
+impl DeviceTaskConfig {
+  async fn paced_keepalive<'a>(
+    &'a self,
+    last: Option<&'a HardwareWriteCmd>,
+  ) -> &'a HardwareWriteCmd {
+    use ProtocolKeepaliveStrategy::*;
+    let (interval, packet) = match &self.keepalive_strategy {
+      RepeatLastPacketStrategyWithTiming(interval) => (*interval, last),
+      _ if !self.requires_keepalive => return future::pending().await,
+      HardwareRequiredRepeatPacketStrategy(packet) => (Duration::from_secs(5), Some(packet)),
+      HardwareRequiredRepeatLastPacketStrategy => (Duration::from_secs(5), last),
+    };
+    let Some(packet) = packet else {
+      return future::pending().await;
+    };
+    async_manager::sleep(interval).await;
+    packet
+  }
+}
+
 async fn run_paced_frames(
   hardware: &Hardware,
   handler: &dyn ProtocolHandler,
   receiver: &mut Receiver<DeviceTaskMessage>,
-) -> Result<(), buttplug_core::errors::ButtplugDeviceError> {
-  let mut events = hardware.event_stream();
-  let mut pending: VecDeque<HardwareWriteCmd> = VecDeque::new();
-  let mut last = None;
+  config: &DeviceTaskConfig,
+) -> Result<(), ButtplugDeviceError> {
+  let mut pending = VecDeque::new();
+  let mut required = VecDeque::new();
+  let mut sent: Vec<HardwareWriteCmd> = Vec::new();
   let mut stop: Option<oneshot::Sender<()>> = None;
-  let disconnected =
-    async { while let Ok(HardwareEvent::Notification(..)) = events.recv().await {} };
+  let disconnected = wait_for_disconnect(hardware.event_stream());
   tokio::pin!(disconnected);
   loop {
-    if pending.is_empty() {
-      if let Some(ack) = stop.take() {
-        let _ = ack.send(());
-      }
+    if required.is_empty()
+      && let Some(ack) = stop.take()
+    {
+      let _ = ack.send(());
+    }
+    let mut replay = None;
+    if pending.is_empty() && required.is_empty() {
       select! {
         biased;
         _ = &mut disconnected => return Ok(()),
         message = receiver.recv() => {
           let Some(message) = message else { return Ok(()); };
           stop = message.write_ack;
-          merge_frames(&mut pending, message.commands);
+          merge_frames(if stop.is_some() { &mut required } else { &mut pending }, message.commands)?;
         }
-        _ = async_manager::sleep(Duration::from_secs(5)), if hardware.requires_keepalive() && last.is_some() => {
-          pending.push_back(last.take().unwrap());
-        }
+        packet = config.paced_keepalive(sent.last()) => replay = Some(packet.clone()),
       }
     }
     let permit = select! {
@@ -188,43 +221,56 @@ async fn run_paced_frames(
       };
       stop = message.write_ack;
       if stop.is_some() {
-        // Preserve stop order even if an older heat frame was queued first.
-        let mut required = VecDeque::new();
-        merge_frames(&mut required, message.commands);
+        merge_frames(&mut required, message.commands)?;
         pending.retain(|frame| {
           required
             .iter()
             .all(|stop| stop.command_id().is_disjoint(frame.command_id()))
         });
-        required.append(&mut pending);
-        pending = required;
       } else {
-        merge_frames(&mut pending, message.commands);
+        merge_frames(&mut pending, message.commands)?;
       }
     }
-    let Some(target) = pending.front() else {
+    let queue = if stop.is_some() {
+      &mut required
+    } else {
+      &mut pending
+    };
+    let Some(target) = queue.front() else {
+      if let Some(packet) = replay {
+        hardware.write_reserved(permit, &packet).await?;
+      }
       continue;
     };
-    if let Some(prefix) = last
-      .as_ref()
-      .and_then(|previous| handler.write_before_change(previous, target))
-    {
-      hardware.write_reserved(permit, &prefix).await?;
-      last = Some(prefix);
-    } else {
-      let frame = pending.pop_front().unwrap();
-      if last.as_ref() != Some(&frame) {
-        hardware.write_reserved(permit, &frame).await?;
-        last = Some(frame);
-      }
-    }
+    // Keep successful output history independent of replay and unrelated feature writes.
+    let previous = sent
+      .iter()
+      .find(|frame| !frame.command_id().is_disjoint(target.command_id()));
+    let frame =
+      if let Some(prefix) = previous.and_then(|prev| handler.write_before_change(prev, target)) {
+        prefix
+      } else {
+        let frame = queue.pop_front().unwrap();
+        if previous == Some(&frame) {
+          continue;
+        }
+        frame
+      };
+    hardware.write_reserved(permit, &frame).await?;
+    sent.retain(|old| old.command_id().is_disjoint(frame.command_id()));
+    sent.push(frame);
   }
 }
 
-fn merge_frames(pending: &mut VecDeque<HardwareWriteCmd>, commands: Vec<HardwareCommand>) {
+fn merge_frames(
+  pending: &mut VecDeque<HardwareWriteCmd>,
+  commands: Vec<HardwareCommand>,
+) -> Result<(), ButtplugDeviceError> {
   for command in commands {
     let HardwareCommand::Write(frame) = command else {
-      unreachable!("paced outputs require write frames")
+      return Err(ButtplugDeviceError::DeviceConfigurationError(
+        "Paced outputs require write frames".to_owned(),
+      ));
     };
     if let Some(old) = pending
       .iter_mut()
@@ -235,28 +281,29 @@ fn merge_frames(pending: &mut VecDeque<HardwareWriteCmd>, commands: Vec<Hardware
       pending.push_back(frame);
     }
   }
+  Ok(())
 }
 
 async fn run_paced_positions(
   hardware: Arc<Hardware>,
   handler: Arc<dyn ProtocolHandler>,
   mut positions: PositionReceiver,
-) -> Result<(), buttplug_core::errors::ButtplugDeviceError> {
-  let mut events = hardware.event_stream();
-  let disconnected =
-    async { while let Ok(HardwareEvent::Notification(..)) = events.recv().await {} };
+  config: DeviceTaskConfig,
+) -> Result<(), ButtplugDeviceError> {
+  let disconnected = wait_for_disconnect(hardware.event_stream());
   tokio::pin!(disconnected);
+  let mut last = None;
   loop {
-    select! {
+    let replay = select! {
       biased;
       _ = &mut disconnected => return Ok(()),
       changed = positions.changed() => {
         if changed.is_err() { return Ok(()); }
+        if positions.borrow().is_none() { last = None; continue; }
+        None
       }
-    }
-    if positions.borrow().is_none() {
-      continue;
-    }
+      packet = config.paced_keepalive(last.as_ref()) => Some(packet.clone()),
+    };
     let permit = select! {
       biased;
       _ = &mut disconnected => return Ok(()),
@@ -266,20 +313,25 @@ async fn run_paced_positions(
       return Ok(());
     }
     let write = {
-      // Stop clears the target. Only translate the position still current at reservation.
       let latest = positions.borrow_and_update();
-      let Some(target) = latest.as_ref() else {
-        continue;
-      };
-      let commands = handler.handle_output_cmd(target)?;
-      let [HardwareCommand::Write(cmd)] = commands.as_slice() else {
-        return Err(
-          buttplug_core::errors::ButtplugDeviceError::DeviceConfigurationError(
+      if let Some(packet) = replay
+        && !latest.has_changed()
+      {
+        hardware.write_reserved(permit, &packet)
+      } else {
+        let Some(target) = latest.as_ref() else {
+          last = None;
+          continue;
+        };
+        let commands = handler.handle_output_cmd(target)?;
+        let [HardwareCommand::Write(cmd)] = commands.as_slice() else {
+          return Err(ButtplugDeviceError::DeviceConfigurationError(
             "Paced position handler must return one write".to_owned(),
-          ),
-        );
-      };
-      hardware.write_reserved(permit, cmd)
+          ));
+        };
+        last = Some(cmd.clone());
+        hardware.write_reserved(permit, cmd)
+      }
     };
     write.await?;
   }
@@ -584,6 +636,95 @@ mod tests {
     }
   }
 
+  #[tokio::test]
+  async fn lagged_notifications_do_not_signal_disconnect() {
+    let (events, receiver) = broadcast::channel(1);
+    for _ in 0..3 {
+      events
+        .send(HardwareEvent::Notification(
+          "test".into(),
+          Endpoint::Rx,
+          vec![],
+        ))
+        .unwrap();
+    }
+    let disconnected = wait_for_disconnect(receiver);
+    tokio::pin!(disconnected);
+    assert!(futures::poll!(&mut disconnected).is_pending());
+    events
+      .send(HardwareEvent::Disconnected("test".into()))
+      .unwrap();
+    disconnected.await;
+  }
+
+  #[tokio::test]
+  async fn replacement_during_queued_replay_keeps_switch_prerequisite() {
+    struct Switch;
+    impl ProtocolHandler for Switch {
+      fn write_before_change(
+        &self,
+        previous: &HardwareWriteCmd,
+        next: &HardwareWriteCmd,
+      ) -> Option<HardwareWriteCmd> {
+        if previous.data() == &[1] && next.data() == &[2] {
+          Some(HardwareWriteCmd::new(
+            &[Uuid::nil()],
+            Endpoint::Tx,
+            vec![0],
+            false,
+          ))
+        } else {
+          None
+        }
+      }
+    }
+    let writes = Arc::new(StdMutex::new(Vec::new()));
+    let hardware = Arc::new(Hardware::new(
+      "switch",
+      "test",
+      &[Endpoint::Tx],
+      &None,
+      true,
+      Box::new(RecordingHardwareInternal::new(writes.clone())),
+    ));
+    hardware.enable_write_pacing(Duration::ZERO);
+    let (tx, mut rx) = tokio::sync::mpsc::channel(4);
+    let device = hardware.clone();
+    let task = tokio::spawn(async move {
+      let config = DeviceTaskConfig {
+        message_gap: None,
+        requires_keepalive: true,
+        keepalive_strategy: ProtocolKeepaliveStrategy::RepeatLastPacketStrategyWithTiming(
+          Duration::from_millis(10),
+        ),
+        disconnect_notifier: None,
+      };
+      run_paced_frames(&device, &Switch, &mut rx, &config).await
+    });
+    let frame = |value| {
+      DeviceTaskMessage::acknowledged(vec![
+        HardwareWriteCmd::new(&[Uuid::nil()], Endpoint::Tx, vec![value], false).into(),
+      ])
+    };
+    let (first, ack) = frame(1);
+    tx.send(first).await.unwrap();
+    ack.await.unwrap();
+    let poll = hardware.reserve_write().await;
+    // Hold the gate until the replay timer has fired, then replace the pending replay.
+    async_manager::sleep(Duration::from_millis(30)).await;
+    let (change, ack) = frame(2);
+    tx.send(change).await.unwrap();
+    drop(poll);
+    tokio::time::timeout(Duration::from_secs(2), ack)
+      .await
+      .unwrap()
+      .unwrap();
+    drop(tx);
+    task.await.unwrap().unwrap();
+    let actual: Vec<_> = writes.lock().unwrap().iter().map(|w| w.data()[0]).collect();
+    assert_eq!(actual, [1, 0, 2]);
+  }
+
   fn rotate_direction_toggle_write() -> HardwareCommand {
     HardwareWriteCmd::new(
       &[Uuid::new_v4()],
@@ -814,6 +955,12 @@ mod tests {
       hardware.clone(),
       Arc::new(KiirooV3::new(100)),
       receiver,
+      DeviceTaskConfig {
+        message_gap: None,
+        requires_keepalive: true,
+        keepalive_strategy: ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy,
+        disconnect_notifier: None,
+      },
     ));
     let feature = Uuid::new_v4();
     let target = |position, duration| {

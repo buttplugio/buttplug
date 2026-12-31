@@ -1,5 +1,4 @@
-# Velvet Eclipse (2 motors): the firmware ignores a change of which motor runs
-# unless it gets the zero frame first (300 ms command interval, see velvet.yml).
+# Eclipse motor changes require a zero frame and 300 ms of settling, not a slower device gap.
 # Frame bytes: [.., motor2 (insertable), motor1 (outer), 0xaa].
 devices:
   - identifier:

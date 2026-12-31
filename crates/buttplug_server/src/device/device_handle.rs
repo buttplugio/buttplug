@@ -118,6 +118,7 @@ pub enum DeviceEvent {
 #[derive(Clone)]
 enum OutputSender {
   Commands(Sender<DeviceTaskMessage>),
+  Frames(Arc<tokio::sync::Mutex<Sender<DeviceTaskMessage>>>),
   Position(tokio::sync::watch::Sender<Option<CheckedOutputCmdV4>>),
 }
 
@@ -245,8 +246,11 @@ impl DeviceHandle {
       // Actuator messages
       ButtplugDeviceCommandMessageUnionV4::OutputCmd(msg) => self.handle_outputcmd_v4(msg),
       ButtplugDeviceCommandMessageUnionV4::OutputVecCmd(msg) => {
-        let mut futs = vec![];
         let msg_id = msg.id();
+        if let OutputSender::Frames(sender) = &self.output {
+          return self.handle_frames(sender.clone(), msg.value_vec().to_vec(), msg_id);
+        }
+        let mut futs = vec![];
         for m in msg.value_vec() {
           futs.push(self.handle_outputcmd_v4(m))
         }
@@ -358,6 +362,50 @@ impl DeviceHandle {
     }
   }
 
+  fn handle_frames(
+    &self,
+    sender: Arc<tokio::sync::Mutex<Sender<DeviceTaskMessage>>>,
+    outputs: Vec<CheckedOutputCmdV4>,
+    id: u32,
+  ) -> ButtplugServerResultFuture {
+    let device = self.clone();
+    async move {
+      device.admit_frames(&sender, &outputs, None).await?;
+      Ok(message::OkV0::new(id).into())
+    }
+    .boxed()
+  }
+
+  async fn admit_frames(
+    &self,
+    sender: &tokio::sync::Mutex<Sender<DeviceTaskMessage>>,
+    outputs: &[CheckedOutputCmdV4],
+    write_ack: Option<oneshot::Sender<()>>,
+  ) -> Result<(), ButtplugError> {
+    // A handler can combine several features into one stateful frame. Reserve capacity
+    // before changing that state and serialize translation through enqueue, including stops.
+    let sender = sender.lock().await;
+    let permit = sender
+      .reserve()
+      .await
+      .map_err(|_| ButtplugDeviceError::DeviceNotConnected(self.name()))?;
+    if self.disconnect_notified.load(Ordering::Acquire) {
+      return Err(ButtplugDeviceError::DeviceNotConnected(self.name()).into());
+    }
+    let mut commands = Vec::new();
+    for output in outputs {
+      commands.extend(self.handler.handle_output_cmd(output)?);
+    }
+    permit.send(DeviceTaskMessage {
+      commands,
+      write_ack,
+    });
+    for output in outputs {
+      self.observe_output(output);
+    }
+    Ok(())
+  }
+
   fn handle_outputcmd_v4(&self, msg: &CheckedOutputCmdV4) -> ButtplugServerResultFuture {
     let sender = match &self.output {
       OutputSender::Position(position) => {
@@ -375,17 +423,27 @@ impl DeviceHandle {
         }
         return future::ready(Ok(message::OkV0::default().into())).boxed();
       }
-      OutputSender::Commands(sender) => sender.clone(),
+      OutputSender::Frames(sender) => {
+        return self.handle_frames(sender.clone(), vec![msg.clone()], msg.id());
+      }
+      OutputSender::Commands(sender) => {
+        if sender.is_closed() {
+          return ButtplugDeviceError::DeviceNotConnected(self.name()).into();
+        }
+        sender.clone()
+      }
     };
     let commands = match self.output_cmd_hardware_commands(msg) {
       None => return future::ready(Ok(message::OkV0::default().into())).boxed(),
       Some(Ok(commands)) => commands,
       Some(Err(err)) => return future::ready(Err(err)).boxed(),
     };
+    let hardware = self.hardware.clone();
     async move {
-      let _ = sender
+      sender
         .send(DeviceTaskMessage::fire_and_forget(commands))
-        .await;
+        .await
+        .map_err(|_| ButtplugDeviceError::DeviceNotConnected(hardware.name().to_owned()))?;
       Ok(message::OkV0::default().into())
     }
     .boxed()
@@ -402,6 +460,15 @@ impl DeviceHandle {
       .into();
     }
     let mut hardware_commands = Vec::new();
+    let stops = self.stop_commands.iter().filter_map(|stop| match stop {
+      ButtplugDeviceCommandMessageUnionV4::OutputCmd(cmd)
+        if msg.outputs() && msg.feature_index().is_none_or(|i| i == cmd.feature_index()) =>
+      {
+        Some(cmd)
+      }
+      _ => None,
+    });
+    let mut frame_stop = None;
     let sender = match &self.output {
       OutputSender::Position(position) => {
         if msg.outputs() {
@@ -419,17 +486,17 @@ impl DeviceHandle {
         }
         None
       }
+      OutputSender::Frames(sender) => {
+        let outputs: Vec<_> = stops.cloned().collect();
+        if !outputs.is_empty() {
+          frame_stop = Some((self.clone(), sender.clone(), outputs));
+        }
+        None
+      }
       OutputSender::Commands(sender) => {
-        if msg.outputs() {
-          for stop_msg in self.stop_commands.iter() {
-            if let ButtplugDeviceCommandMessageUnionV4::OutputCmd(checked) = stop_msg
-              && msg
-                .feature_index()
-                .is_none_or(|i| i == checked.feature_index())
-              && let Some(Ok(cmds)) = self.output_cmd_hardware_commands(checked)
-            {
-              hardware_commands.extend(cmds);
-            }
+        for checked in stops {
+          if let Some(Ok(cmds)) = self.output_cmd_hardware_commands(checked) {
+            hardware_commands.extend(cmds);
           }
         }
         Some(sender.clone())
@@ -469,21 +536,29 @@ impl DeviceHandle {
     };
 
     async move {
+      let frame_ack = if let Some((device, sender, outputs)) = frame_stop {
+        let (tx, rx) = oneshot::channel();
+        device.admit_frames(&sender, &outputs, Some(tx)).await?;
+        Some(rx)
+      } else {
+        None
+      };
       // Inputs (unsubscribe) are best-effort and do not gate shutdown.
       for fut in input_futs {
         let _ = fut.await;
       }
 
-      let Some(sender) = sender.filter(|_| !hardware_commands.is_empty()) else {
+      let ack = if let Some(ack) = frame_ack {
+        ack
+      } else if let Some(sender) = sender.filter(|_| !hardware_commands.is_empty()) {
+        let (message, ack) = DeviceTaskMessage::acknowledged(hardware_commands);
+        if sender.send(message).await.is_err() {
+          return Ok(message::OkV0::default().into());
+        }
+        ack
+      } else {
         return Ok(message::OkV0::default().into());
       };
-
-      let (message, ack) = DeviceTaskMessage::acknowledged(hardware_commands);
-      if sender.send(message).await.is_err() {
-        // The device io task is gone (already disconnected). There is nothing to
-        // flush, so the stop is satisfied.
-        return Ok(message::OkV0::default().into());
-      }
 
       // Bound the wait so a wedged or dead device cannot hang shutdown: a
       // successful ack means the stop write reached hardware; an elapsed timeout
@@ -681,33 +756,18 @@ pub(super) async fn build_device_handle(
     .features()
     .values()
     .flat_map(|feature| feature.output.iter());
-  let base_gap = device_config_manager
-    .base_device_definitions()
-    .get(&buttplug_server_device_config::BaseDeviceIdentifier::new(
-      identifier.protocol(),
-      identifier.identifier(),
-    ))
-    .and_then(|base| base.message_gap_ms());
   let paced = handler.supports_position_pacing()
-    && !requires_keepalive
-    && !matches!(
-      strategy,
-      ProtocolKeepaliveStrategy::RepeatLastPacketStrategyWithTiming(_)
-    )
     && matches!(
       outputs.next(),
       Some(ServerDeviceFeatureOutput::HwPositionWithDuration(_))
     )
     && outputs.next().is_none()
-    && base_gap.is_some();
+    && device_config_manager
+      .base_device_definition(&identifier)
+      .is_some_and(|base| base.message_gap_ms().is_some());
 
   let paced_frames = handler.uses_paced_frames();
-  let configured_gap = definition.message_gap_ms().or(if paced || paced_frames {
-    base_gap
-  } else {
-    None
-  });
-  let device_wait_duration = if let Some(gap) = configured_gap {
+  let device_wait_duration = if let Some(gap) = definition.message_gap_ms() {
     Some(Duration::from_millis(gap as u64))
   } else {
     hardware.message_gap()
@@ -749,7 +809,11 @@ pub(super) async fn build_device_handle(
   } else {
     let (tx, rx) = channel(1024);
     (
-      OutputSender::Commands(tx),
+      if paced_frames {
+        OutputSender::Frames(Arc::new(tokio::sync::Mutex::new(tx)))
+      } else {
+        OutputSender::Commands(tx)
+      },
       super::device_task::OutputReceiver::Commands(rx),
     )
   };
@@ -808,13 +872,6 @@ pub(super) async fn build_device_handle(
         }
       }
     }
-  }
-
-  if paced_frames {
-    stop_commands.sort_by_key(|cmd| match cmd {
-      ButtplugDeviceCommandMessageUnionV4::OutputCmd(cmd) => cmd.feature_index(),
-      _ => u32::MAX,
-    });
   }
 
   // Create the DeviceHandle

@@ -44,6 +44,7 @@ type Write = (Vec<u8>, oneshot::Sender<()>);
 
 #[derive(Debug, Clone)]
 struct MockKeon {
+  requires_keepalive: bool,
   events: broadcast::Sender<HardwareEvent>,
   writes: mpsc::UnboundedSender<Write>,
 }
@@ -64,7 +65,7 @@ impl HardwareConnector for MockKeon {
       "test",
       &[Endpoint::Tx, Endpoint::Rx, Endpoint::RxBLEBattery],
       &None,
-      false,
+      self.requires_keepalive,
       Box::new(self.clone()),
     ))))
   }
@@ -112,7 +113,7 @@ impl HardwareInternal for MockKeon {
   }
 }
 
-async fn keon() -> (DeviceHandle, mpsc::UnboundedReceiver<Write>) {
+async fn keon(requires_keepalive: bool) -> (DeviceHandle, mpsc::UnboundedReceiver<Write>) {
   let base = load_protocol_configs(&None, &None, false)
     .unwrap()
     .finish()
@@ -124,6 +125,7 @@ async fn keon() -> (DeviceHandle, mpsc::UnboundedReceiver<Write>) {
   );
   let (writes, receiver) = mpsc::unbounded_channel();
   let mock = MockKeon {
+    requires_keepalive,
     events: broadcast::channel(1).0,
     writes,
   };
@@ -171,7 +173,13 @@ async fn expect_write(
 
 #[tokio::test]
 async fn blocked_write_replaces_pending_position_without_advancing_speed_history() {
-  let (device, mut writes) = keon().await;
+  verify_replacement(false).await;
+  verify_replacement(true).await;
+}
+
+async fn verify_replacement(requires_keepalive: bool) {
+  let (device, mut writes) = keon(requires_keepalive).await;
+  assert_eq!(device.needs_keepalive(), requires_keepalive);
   position(&device, 100).await;
   let first = expect_write(&mut writes, [3, 0, 100, 100]).await;
   position(&device, 0).await;
@@ -194,7 +202,7 @@ async fn blocked_write_replaces_pending_position_without_advancing_speed_history
 
 #[tokio::test]
 async fn feature_stop_cancels_pending_position_and_allows_identical_resume() {
-  let (device, mut writes) = keon().await;
+  let (device, mut writes) = keon(false).await;
   position(&device, 100).await;
   let first = expect_write(&mut writes, [3, 0, 100, 100]).await;
   position(&device, 96).await;
@@ -218,7 +226,7 @@ async fn feature_stop_cancels_pending_position_and_allows_identical_resume() {
 
 #[tokio::test]
 async fn disconnect_cancels_blocked_and_pending_positions() {
-  let (device, mut writes) = keon().await;
+  let (device, mut writes) = keon(false).await;
   position(&device, 100).await;
   let first = expect_write(&mut writes, [3, 0, 100, 100]).await;
   position(&device, 96).await;
