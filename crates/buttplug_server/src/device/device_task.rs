@@ -27,6 +27,7 @@ use futures::future;
 use tokio::{
   select,
   sync::{
+    broadcast::error::RecvError,
     mpsc::{Receiver, Sender},
     oneshot,
   },
@@ -313,9 +314,19 @@ async fn run_device_task(
 
       // Priority 4: Hardware events (disconnection)
       hw_event = hardware_events.recv() => {
-        if matches!(hw_event, Ok(HardwareEvent::Disconnected(_))) || hw_event.is_err() {
-          info!("Hardware disconnected, shutting down task");
-          return;
+        match hw_event {
+          Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => {
+            info!("Hardware disconnected, shutting down task");
+            return;
+          }
+          Err(RecvError::Lagged(skipped)) => {
+            warn!(
+              "Device task for {} lagged, skipped {} hardware events",
+              hardware.name(),
+              skipped
+            );
+          }
+          Ok(HardwareEvent::Notification(..)) => {}
         }
       }
     }
@@ -600,5 +611,112 @@ mod tests {
     assert!(disconnect_notified.load(Ordering::SeqCst));
 
     let _ = task.await;
+  }
+
+  struct SlowHardwareInternal {
+    writes: Arc<StdMutex<Vec<HardwareWriteCmd>>>,
+    event_sender: broadcast::Sender<HardwareEvent>,
+  }
+
+  impl HardwareInternal for SlowHardwareInternal {
+    fn disconnect(
+      &self,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+    fn event_stream(&self) -> broadcast::Receiver<HardwareEvent> {
+      self.event_sender.subscribe()
+    }
+    fn read_value(
+      &self,
+      msg: &HardwareReadCmd,
+    ) -> BoxFuture<'static, Result<HardwareReading, buttplug_core::errors::ButtplugDeviceError>>
+    {
+      future::ready(Ok(HardwareReading::new(msg.endpoint(), &[]))).boxed()
+    }
+    fn write_value(
+      &self,
+      msg: &HardwareWriteCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      let writes = self.writes.clone();
+      let msg = msg.clone();
+      async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        writes.lock().unwrap().push(msg);
+        Ok(())
+      }
+      .boxed()
+    }
+    fn subscribe(
+      &self,
+      _msg: &HardwareSubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+    fn unsubscribe(
+      &self,
+      _msg: &HardwareUnsubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+  }
+
+  #[tokio::test]
+  async fn notification_burst_does_not_stop_device_task() {
+    let writes = Arc::new(StdMutex::new(Vec::new()));
+    let (event_sender, _) = broadcast::channel(256);
+    let hardware = Arc::new(Hardware::new(
+      "test",
+      "test-address",
+      &[Endpoint::Tx],
+      &None,
+      false,
+      Box::new(SlowHardwareInternal {
+        writes: writes.clone(),
+        event_sender: event_sender.clone(),
+      }),
+    ));
+    let (sender, mut receiver) = tokio::sync::mpsc::channel(16);
+    let config = DeviceTaskConfig {
+      message_gap: None,
+      requires_keepalive: false,
+      keepalive_strategy: ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy,
+      disconnect_notifier: None,
+    };
+    let task = tokio::spawn(async move {
+      run_device_task(hardware, config, &mut receiver).await;
+    });
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        rotate_speed_write(10),
+      ]))
+      .await
+      .unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    for _ in 0..300 {
+      let _ = event_sender.send(HardwareEvent::Notification(
+        "test-address".to_owned(),
+        Endpoint::Rx,
+        vec![0],
+      ));
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(
+      !task.is_finished(),
+      "Device task must survive a lagged hardware event receiver"
+    );
+    sender
+      .send(DeviceTaskMessage::fire_and_forget(vec![
+        rotate_speed_write(0),
+      ]))
+      .await
+      .unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let recorded = writes.lock().expect("Test mutex poisoned");
+    assert_eq!(
+      recorded.last().map(|write| write.data().to_vec()),
+      Some(b"Rotate:0;".to_vec()),
+      "Stop write must reach hardware after a notification burst"
+    );
   }
 }
