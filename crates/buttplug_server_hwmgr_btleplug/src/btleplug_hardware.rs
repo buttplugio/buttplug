@@ -439,6 +439,7 @@ impl<T: Peripheral + 'static> HardwareInternal for BtlePlugHardware<T> {
           elapsed_ns = started.elapsed().as_nanos() as u64,
           requested_with_response,
           actual_with_response = write_type == WriteType::WithResponse,
+          characteristic = ?characteristic,
           data = data.as_slice(),
           ok = result.is_ok(),
         );

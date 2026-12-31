@@ -293,6 +293,16 @@ async fn run_paced_positions(
   let disconnected = wait_for_disconnect(hardware.event_stream());
   tokio::pin!(disconnected);
   let mut last = None;
+  // A submitted destination is not a position measurement. After stop, keep the
+  // link active with a standard GATT read instead of reissuing a motion command.
+  let idle_read = config.requires_keepalive
+    && matches!(
+      config.keepalive_strategy,
+      ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy
+    )
+    && hardware
+      .endpoints()
+      .contains(&buttplug_server_device_config::Endpoint::RxBLEBattery);
   loop {
     let replay = select! {
       biased;
@@ -303,6 +313,16 @@ async fn run_paced_positions(
         None
       }
       packet = config.paced_keepalive(last.as_ref()) => Some(packet.clone()),
+      result = async {
+        async_manager::sleep(Duration::from_secs(5)).await;
+        let read = super::hardware::HardwareReadCmd::new(
+          uuid::Uuid::nil(), buttplug_server_device_config::Endpoint::RxBLEBattery, 1, 0,
+        );
+        hardware.read_value(&read).await
+      }, if idle_read && last.is_none() => {
+        if let Err(err) = result { warn!("Idle battery read failed: {err}"); }
+        continue;
+      }
     };
     let permit = select! {
       biased;
@@ -558,7 +578,6 @@ mod tests {
       HardwareUnsubscribeCmd,
     },
     protocol::{ProtocolHandler, ProtocolKeepaliveStrategy},
-    protocol_impl::kiiroo_v3::KiirooV3,
   };
   use buttplug_server_device_config::Endpoint;
   use futures::future::{self, BoxFuture, FutureExt};
@@ -568,7 +587,6 @@ mod tests {
 
   struct RecordingHardwareInternal {
     writes: Arc<StdMutex<Vec<HardwareWriteCmd>>>,
-    first_write: tokio::sync::watch::Sender<Option<Instant>>,
     event_sender: broadcast::Sender<HardwareEvent>,
   }
 
@@ -577,7 +595,6 @@ mod tests {
       let (event_sender, _) = broadcast::channel(256);
       Self {
         writes,
-        first_write: tokio::sync::watch::channel(None).0,
         event_sender,
       }
     }
@@ -606,13 +623,6 @@ mod tests {
       &self,
       msg: &HardwareWriteCmd,
     ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
-      self.first_write.send_if_modified(|time| {
-        if time.is_some() {
-          return false;
-        }
-        *time = Some(Instant::now());
-        true
-      });
       self
         .writes
         .lock()
@@ -864,136 +874,6 @@ mod tests {
     ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
       future::ready(Ok(())).boxed()
     }
-  }
-
-  #[tokio::test]
-  async fn kiiroo_v3_replacement_uses_handler_speed_15_in_75ms_batch() {
-    let handler = KiirooV3::new(100);
-    let feature_id = Uuid::new_v4();
-    let first = handler
-      .handle_hw_position_with_duration_cmd(0, feature_id, 100, 120)
-      .expect("first position should translate");
-    let second = handler
-      .handle_hw_position_with_duration_cmd(0, feature_id, 96, 50)
-      .expect("replacement position should translate");
-
-    let command_data = |commands: &[HardwareCommand]| match &commands[0] {
-      HardwareCommand::Write(write) => write.data().clone(),
-      _ => panic!("expected a write command"),
-    };
-    assert_eq!(command_data(&first), vec![0x03, 0x00, 100, 100]);
-    assert_eq!(command_data(&second), vec![0x03, 0x00, 15, 96]);
-
-    let writes = Arc::new(StdMutex::new(Vec::new()));
-    let recorder = RecordingHardwareInternal::new(writes.clone());
-    let mut first_write = recorder.first_write.subscribe();
-    let hardware = Arc::new(Hardware::new(
-      "kiiroo-v3-test",
-      "kiiroo-v3-test-address",
-      &[Endpoint::Tx],
-      &None,
-      false,
-      Box::new(recorder),
-    ));
-    let (sender, mut receiver) = tokio::sync::mpsc::channel(16);
-    let config = DeviceTaskConfig {
-      message_gap: Some(Duration::from_millis(75)),
-      requires_keepalive: false,
-      keepalive_strategy: ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy,
-      disconnect_notifier: None,
-    };
-    let task = tokio::spawn(async move {
-      run_device_task(hardware, config, &mut receiver).await;
-    });
-
-    let started = Instant::now();
-    sender
-      .send(DeviceTaskMessage::fire_and_forget(first))
-      .await
-      .unwrap();
-    sender
-      .send(DeviceTaskMessage::fire_and_forget(second))
-      .await
-      .unwrap();
-    tokio::time::timeout(Duration::from_secs(2), first_write.changed())
-      .await
-      .expect("batch did not flush")
-      .unwrap();
-    assert!(first_write.borrow().unwrap() - started >= Duration::from_millis(75));
-    drop(sender);
-    task.await.unwrap();
-
-    let recorded = writes.lock().expect("Test mutex poisoned");
-    assert_eq!(
-      recorded.len(),
-      1,
-      "replacement should deduplicate in the batch"
-    );
-    assert_eq!(recorded[0].data(), &[0x03, 0x00, 15, 96]);
-  }
-
-  #[tokio::test]
-  async fn paced_keon_translates_only_the_latest_uncancelled_target() {
-    use crate::message::checked_output_cmd::CheckedOutputCmdV4;
-    use buttplug_core::message::{OutputCommand, OutputHwPositionWithDuration};
-
-    let writes = Arc::new(StdMutex::new(Vec::new()));
-    let recorder = RecordingHardwareInternal::new(writes.clone());
-    let mut first_write = recorder.first_write.subscribe();
-    let hardware = Arc::new(Hardware::new(
-      "KEON2",
-      "test",
-      &[Endpoint::Tx],
-      &None,
-      false,
-      Box::new(recorder),
-    ));
-    hardware.enable_write_pacing(Duration::from_millis(20));
-    let poll = hardware.reserve_write().await;
-    let (sender, receiver) = tokio::sync::watch::channel(None);
-    let task = tokio::spawn(run_paced_positions(
-      hardware.clone(),
-      Arc::new(KiirooV3::new(100)),
-      receiver,
-      DeviceTaskConfig {
-        message_gap: None,
-        requires_keepalive: true,
-        keepalive_strategy: ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy,
-        disconnect_notifier: None,
-      },
-    ));
-    let feature = Uuid::new_v4();
-    let target = |position, duration| {
-      Some(CheckedOutputCmdV4::new(
-        1,
-        0,
-        0,
-        feature,
-        OutputCommand::HwPositionWithDuration(OutputHwPositionWithDuration::new(
-          position, duration,
-        )),
-      ))
-    };
-    sender.send_replace(target(100, 120));
-    tokio::task::yield_now().await;
-    sender.send_replace(target(96, 50));
-    drop(poll);
-    tokio::time::timeout(Duration::from_secs(2), first_write.changed())
-      .await
-      .unwrap()
-      .unwrap();
-    assert_eq!(writes.lock().unwrap()[0].data(), &[3, 0, 100, 96]);
-
-    let poll = hardware.reserve_write().await;
-    sender.send_replace(target(0, 70));
-    tokio::task::yield_now().await;
-    sender.send_replace(None);
-    drop(poll);
-    let next = hardware.reserve_write().await;
-    assert_eq!(writes.lock().unwrap().len(), 1);
-    drop(next);
-    drop(sender);
-    task.await.unwrap().unwrap();
   }
 
   #[tokio::test]

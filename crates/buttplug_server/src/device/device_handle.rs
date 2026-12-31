@@ -115,10 +115,17 @@ pub enum DeviceEvent {
   Disconnected(UserDeviceIdentifier),
 }
 
+type WriteAck = future::Shared<oneshot::Receiver<()>>;
+
+struct FrameSender {
+  tx: Sender<DeviceTaskMessage>,
+  stop_acks: std::collections::HashMap<Uuid, WriteAck>,
+}
+
 #[derive(Clone)]
 enum OutputSender {
   Commands(Sender<DeviceTaskMessage>),
-  Frames(Arc<tokio::sync::Mutex<Sender<DeviceTaskMessage>>>),
+  Frames(Arc<tokio::sync::Mutex<FrameSender>>),
   Position(tokio::sync::watch::Sender<Option<CheckedOutputCmdV4>>),
 }
 
@@ -328,6 +335,13 @@ impl DeviceHandle {
 
   // --- Private command handling methods ---
 
+  fn output_changed(&self, msg: &CheckedOutputCmdV4) -> bool {
+    self
+      .last_output_command
+      .get(&msg.feature_id())
+      .is_none_or(|last| *last != *msg)
+  }
+
   /// Run an output command through last-command deduplication and observation
   /// emission, returning the protocol handler's hardware commands. Returns None
   /// when the command equals the feature's last command and generates no work.
@@ -337,9 +351,7 @@ impl DeviceHandle {
     &self,
     msg: &CheckedOutputCmdV4,
   ) -> Option<Result<Vec<HardwareCommand>, ButtplugError>> {
-    if let Some(last_msg) = self.last_output_command.get(&msg.feature_id())
-      && *last_msg == *msg
-    {
+    if !self.output_changed(msg) {
       return None;
     }
     self
@@ -364,13 +376,13 @@ impl DeviceHandle {
 
   fn handle_frames(
     &self,
-    sender: Arc<tokio::sync::Mutex<Sender<DeviceTaskMessage>>>,
+    sender: Arc<tokio::sync::Mutex<FrameSender>>,
     outputs: Vec<CheckedOutputCmdV4>,
     id: u32,
   ) -> ButtplugServerResultFuture {
     let device = self.clone();
     async move {
-      device.admit_frames(&sender, &outputs, None).await?;
+      device.admit_frames(&sender, outputs, false).await?;
       Ok(message::OkV0::new(id).into())
     }
     .boxed()
@@ -378,14 +390,47 @@ impl DeviceHandle {
 
   async fn admit_frames(
     &self,
-    sender: &tokio::sync::Mutex<Sender<DeviceTaskMessage>>,
-    outputs: &[CheckedOutputCmdV4],
-    write_ack: Option<oneshot::Sender<()>>,
-  ) -> Result<(), ButtplugError> {
-    // A handler can combine several features into one stateful frame. Reserve capacity
-    // before changing that state and serialize translation through enqueue, including stops.
-    let sender = sender.lock().await;
+    sender: &tokio::sync::Mutex<FrameSender>,
+    outputs: Vec<CheckedOutputCmdV4>,
+    stop: bool,
+  ) -> Result<Option<WriteAck>, ButtplugError> {
+    let mut sender = sender.lock().await;
+    if sender.tx.is_closed() || self.disconnect_notified.load(Ordering::Acquire) {
+      return Err(ButtplugDeviceError::DeviceNotConnected(self.name()).into());
+    }
+    // An ordinary zero may still be queued. Only a previous stop can supply its acknowledgement.
+    if stop
+      && outputs
+        .iter()
+        .all(|cmd| sender.stop_acks.contains_key(&cmd.feature_id()))
+    {
+      let acks: Vec<_> = outputs
+        .iter()
+        .map(|cmd| sender.stop_acks[&cmd.feature_id()].clone())
+        .collect();
+      drop(sender);
+      select! {
+        _ = future::join_all(acks) => {},
+        _ = async_manager::sleep(WRITE_ACK_TIMEOUT) => {},
+      }
+      return Ok(None);
+    }
+    let mut changed: Vec<CheckedOutputCmdV4> = Vec::new();
+    for output in &outputs {
+      let previous = changed
+        .iter()
+        .rev()
+        .find(|cmd| cmd.feature_id() == output.feature_id());
+      if previous.map_or_else(|| self.output_changed(output), |cmd| cmd != output) {
+        changed.push(output.clone());
+      }
+    }
+    if !stop && changed.is_empty() {
+      return Ok(None);
+    }
+    // Reserve before mutating the stateful protocol handler.
     let permit = sender
+      .tx
       .reserve()
       .await
       .map_err(|_| ButtplugDeviceError::DeviceNotConnected(self.name()))?;
@@ -393,24 +438,36 @@ impl DeviceHandle {
       return Err(ButtplugDeviceError::DeviceNotConnected(self.name()).into());
     }
     let mut commands = Vec::new();
-    for output in outputs {
+    for output in if stop { &outputs } else { &changed } {
       commands.extend(self.handler.handle_output_cmd(output)?);
     }
-    permit.send(DeviceTaskMessage {
-      commands,
-      write_ack,
-    });
-    for output in outputs {
-      self.observe_output(output);
+    let ack = if stop {
+      let (message, ack) = DeviceTaskMessage::acknowledged(commands);
+      permit.send(message);
+      let ack = ack.shared();
+      for output in &outputs {
+        sender.stop_acks.insert(output.feature_id(), ack.clone());
+      }
+      Some(ack)
+    } else {
+      permit.send(DeviceTaskMessage::fire_and_forget(commands));
+      for output in &changed {
+        sender.stop_acks.remove(&output.feature_id());
+      }
+      None
+    };
+    for output in changed {
+      self.observe_output(&output);
+      self.last_output_command.insert(output.feature_id(), output);
     }
-    Ok(())
+    Ok(ack)
   }
 
   fn handle_outputcmd_v4(&self, msg: &CheckedOutputCmdV4) -> ButtplugServerResultFuture {
     let sender = match &self.output {
       OutputSender::Position(position) => {
         if position.is_closed() || self.disconnect_notified.load(Ordering::Acquire) {
-          return ButtplugDeviceError::DeviceNotConnected(self.name().to_string()).into();
+          return ButtplugDeviceError::DeviceNotConnected(self.name()).into();
         }
         if position.send_if_modified(|current| {
           if current.as_ref() == Some(msg) {
@@ -537,42 +594,34 @@ impl DeviceHandle {
 
     async move {
       let frame_ack = if let Some((device, sender, outputs)) = frame_stop {
-        let (tx, rx) = oneshot::channel();
-        device.admit_frames(&sender, &outputs, Some(tx)).await?;
-        Some(rx)
+        device.admit_frames(&sender, outputs, true).await
       } else {
-        None
+        Ok(None)
       };
-      // Inputs (unsubscribe) are best-effort and do not gate shutdown.
       for fut in input_futs {
         let _ = fut.await;
       }
 
-      let ack = if let Some(ack) = frame_ack {
-        ack
-      } else if let Some(sender) = sender.filter(|_| !hardware_commands.is_empty()) {
-        let (message, ack) = DeviceTaskMessage::acknowledged(hardware_commands);
-        if sender.send(message).await.is_err() {
-          return Ok(message::OkV0::default().into());
-        }
-        ack
-      } else {
-        return Ok(message::OkV0::default().into());
+      let ack = match frame_ack {
+        Err(ButtplugError::ButtplugDeviceError(ButtplugDeviceError::DeviceNotConnected(_))) => None,
+        Err(err) => return Err(err),
+        Ok(ack) => ack,
       };
-
-      // Bound the wait so a wedged or dead device cannot hang shutdown: a
-      // successful ack means the stop write reached hardware; an elapsed timeout
-      // still resolves Ok.
-      match select! {
-        biased;
-        result = ack => result,
-        _ = async_manager::sleep(WRITE_ACK_TIMEOUT) => Ok(()),
-      } {
-        Ok(()) => Ok(message::OkV0::default().into()),
-        // Receiver dropped without sending: the io task exited mid-flush. The
-        // stop may not have landed, but shutdown must not hang on it.
-        Err(_) => Ok(message::OkV0::default().into()),
+      let ack = if let Some(sender) = sender.filter(|_| !hardware_commands.is_empty()) {
+        let (message, ack) = DeviceTaskMessage::acknowledged(hardware_commands);
+        sender.send(message).await.ok().map(|_| ack.shared())
+      } else {
+        ack
+      };
+      // A dropped ack or a wedged device must not hang shutdown.
+      if let Some(ack) = ack {
+        select! {
+          biased;
+          _ = ack => {},
+          _ = async_manager::sleep(WRITE_ACK_TIMEOUT) => {},
+        }
       }
+      Ok(message::OkV0::default().into())
     }
     .boxed()
   }
@@ -810,7 +859,10 @@ pub(super) async fn build_device_handle(
     let (tx, rx) = channel(1024);
     (
       if paced_frames {
-        OutputSender::Frames(Arc::new(tokio::sync::Mutex::new(tx)))
+        OutputSender::Frames(Arc::new(tokio::sync::Mutex::new(FrameSender {
+          tx,
+          stop_acks: Default::default(),
+        })))
       } else {
         OutputSender::Commands(tx)
       },
