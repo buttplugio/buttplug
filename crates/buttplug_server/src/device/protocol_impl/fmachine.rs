@@ -29,7 +29,7 @@ use std::{
   },
   time::Duration,
 };
-use tokio::select;
+use tokio::{select, sync::broadcast::error::RecvError};
 use uuid::{Uuid, uuid};
 
 const FMACHINE_PROTOCOL_UUID: Uuid = uuid!("0000fff0-0000-1000-8000-00805f9b34fb");
@@ -194,8 +194,15 @@ impl ProtocolInitializer for FMachineInitializer {
                 info!("F-Machine: device disconnected, stopping notification listener");
                 break;
               }
-              Err(e) => {
-                info!("F-Machine: notification listener error: {:?}", e);
+              Err(RecvError::Lagged(skipped)) => {
+                warn!(
+                  "F-Machine: notification listener lagged, skipped {} events",
+                  skipped
+                );
+                continue;
+              }
+              Err(RecvError::Closed) => {
+                info!("F-Machine: notification channel closed, stopping notification listener");
                 break;
               }
             }

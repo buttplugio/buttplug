@@ -8,6 +8,7 @@
 use async_trait::async_trait;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
+use tokio::sync::broadcast::error::RecvError;
 use uuid::{Uuid, uuid};
 
 use futures_util::future::BoxFuture;
@@ -219,9 +220,9 @@ impl ProtocolHandler for Yiciyuan {
           Endpoint::RxBLEBattery,
         ))
         .await?;
-      while let Ok(event) = event_stream.recv().await {
-        match event {
-          HardwareEvent::Notification(_, endpoint, data) => {
+      loop {
+        match event_stream.recv().await {
+          Ok(HardwareEvent::Notification(_, endpoint, data)) => {
             if endpoint != Endpoint::RxBLEBattery {
               continue;
             }
@@ -236,18 +237,27 @@ impl ProtocolHandler for Yiciyuan {
             // Not a battery frame — keep waiting for the next notify.
             continue;
           }
-          HardwareEvent::Disconnected(_) => {
+          Ok(HardwareEvent::Disconnected(_)) => {
             return Err(ButtplugDeviceError::ProtocolSpecificError(
               "Yiciyuan".to_owned(),
               "Yiciyuan device disconnected while waiting for battery push.".to_owned(),
             ));
           }
+          Err(RecvError::Lagged(skipped)) => {
+            warn!(
+              "Yiciyuan lagged {} events while waiting for battery push.",
+              skipped
+            );
+            continue;
+          }
+          Err(RecvError::Closed) => {
+            return Err(ButtplugDeviceError::ProtocolSpecificError(
+              "Yiciyuan".to_owned(),
+              "Yiciyuan device event stream closed before battery push arrived.".to_owned(),
+            ));
+          }
         }
       }
-      Err(ButtplugDeviceError::ProtocolSpecificError(
-        "Yiciyuan".to_owned(),
-        "Yiciyuan device event stream closed before battery push arrived.".to_owned(),
-      ))
     }
     .boxed()
   }

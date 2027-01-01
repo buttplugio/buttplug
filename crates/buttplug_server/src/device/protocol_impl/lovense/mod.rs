@@ -38,7 +38,7 @@ use buttplug_server_device_config::{
 use futures::{FutureExt, future::BoxFuture};
 use regex_lite::Regex;
 use std::{sync::Arc, time::Duration};
-use tokio::select;
+use tokio::{select, sync::broadcast::error::RecvError};
 use uuid::{Uuid, uuid};
 
 // Constants for dealing with the Lovense subscript/write race condition. The
@@ -286,11 +286,17 @@ fn handle_battery_level_cmd(
                 }
               }
             }
-            Ok(HardwareEvent::Disconnected(_)) | Err(_) => {
+            Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => {
               return Err(ButtplugDeviceError::ProtocolSpecificError(
                 "Lovense".to_owned(),
                 "Lovense Device disconnected while getting Battery info.".to_owned(),
               ));
+            }
+            Err(RecvError::Lagged(skipped)) => {
+              warn!(
+                "Lovense lagged {} events while getting Battery info.",
+                skipped
+              );
             }
           }
         }
