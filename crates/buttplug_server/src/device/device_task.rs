@@ -149,7 +149,11 @@ async fn wait_for_disconnect(mut events: tokio::sync::broadcast::Receiver<Hardwa
   use tokio::sync::broadcast::error::RecvError;
   loop {
     match events.recv().await {
-      Ok(HardwareEvent::Notification(..)) | Err(RecvError::Lagged(_)) => continue,
+      Ok(HardwareEvent::Notification(..)) => continue,
+      Err(RecvError::Lagged(skipped)) => {
+        warn!("Hardware event receiver lagged, skipped {skipped} events");
+        continue;
+      }
       Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => return,
     }
   }
@@ -384,7 +388,8 @@ async fn run_device_task(
   config: DeviceTaskConfig,
   command_receiver: &mut Receiver<DeviceTaskMessage>,
 ) {
-  let mut hardware_events = hardware.event_stream();
+  let disconnected = wait_for_disconnect(hardware.event_stream());
+  tokio::pin!(disconnected);
   let device_wait_duration = config.message_gap;
   let requires_keepalive = config.requires_keepalive;
   let strategy = config.keepalive_strategy;
@@ -555,11 +560,9 @@ async fn run_device_task(
       }
 
       // Priority 4: Hardware events (disconnection)
-      hw_event = hardware_events.recv() => {
-        if matches!(hw_event, Ok(HardwareEvent::Disconnected(_))) || hw_event.is_err() {
-          info!("Hardware disconnected, shutting down task");
-          return;
-        }
+      _ = &mut disconnected => {
+        info!("Hardware disconnected, shutting down task");
+        return;
       }
     }
   }
@@ -936,5 +939,184 @@ mod tests {
     assert!(disconnect_notified.load(Ordering::SeqCst));
 
     let _ = task.await;
+  }
+
+  struct GatedWriteHardwareInternal {
+    writes: Arc<StdMutex<Vec<HardwareWriteCmd>>>,
+    event_sender: broadcast::Sender<HardwareEvent>,
+    write_entered: StdMutex<Option<oneshot::Sender<()>>>,
+    write_release: StdMutex<Option<oneshot::Receiver<()>>>,
+  }
+
+  impl GatedWriteHardwareInternal {
+    fn new(
+      writes: Arc<StdMutex<Vec<HardwareWriteCmd>>>,
+      event_sender: broadcast::Sender<HardwareEvent>,
+      write_entered: oneshot::Sender<()>,
+      write_release: oneshot::Receiver<()>,
+    ) -> Self {
+      Self {
+        writes,
+        event_sender,
+        write_entered: StdMutex::new(Some(write_entered)),
+        write_release: StdMutex::new(Some(write_release)),
+      }
+    }
+  }
+
+  impl HardwareInternal for GatedWriteHardwareInternal {
+    fn disconnect(
+      &self,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+
+    fn event_stream(&self) -> broadcast::Receiver<HardwareEvent> {
+      self.event_sender.subscribe()
+    }
+
+    fn read_value(
+      &self,
+      msg: &HardwareReadCmd,
+    ) -> BoxFuture<'static, Result<HardwareReading, buttplug_core::errors::ButtplugDeviceError>>
+    {
+      future::ready(Ok(HardwareReading::new(msg.endpoint(), &[]))).boxed()
+    }
+
+    fn write_value(
+      &self,
+      msg: &HardwareWriteCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      let writes = self.writes.clone();
+      let cmd = msg.clone();
+      let entered = self
+        .write_entered
+        .lock()
+        .expect("Test mutex poisoned")
+        .take();
+      let release = self
+        .write_release
+        .lock()
+        .expect("Test mutex poisoned")
+        .take();
+      async move {
+        if let Some(entered) = entered {
+          let _ = entered.send(());
+        }
+        if let Some(release) = release {
+          let _ = release.await;
+        }
+        writes.lock().expect("Test mutex poisoned").push(cmd);
+        Ok(())
+      }
+      .boxed()
+    }
+
+    fn subscribe(
+      &self,
+      _msg: &HardwareSubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+
+    fn unsubscribe(
+      &self,
+      _msg: &HardwareUnsubscribeCmd,
+    ) -> BoxFuture<'static, Result<(), buttplug_core::errors::ButtplugDeviceError>> {
+      future::ready(Ok(())).boxed()
+    }
+  }
+
+  #[tokio::test]
+  async fn device_task_survives_lagged_notifications() {
+    let writes = Arc::new(StdMutex::new(Vec::new()));
+    let (event_sender, _) = broadcast::channel(256);
+    let (entered_tx, entered_rx) = oneshot::channel();
+    let (release_tx, release_rx) = oneshot::channel();
+
+    let hardware = Arc::new(Hardware::new(
+      "test-lag",
+      "test-lag-addr",
+      &[Endpoint::Tx, Endpoint::Rx],
+      &None,
+      false,
+      Box::new(GatedWriteHardwareInternal::new(
+        writes.clone(),
+        event_sender.clone(),
+        entered_tx,
+        release_rx,
+      )),
+    ));
+
+    let (cmd_tx, mut cmd_rx) = tokio::sync::mpsc::channel(16);
+    let config = DeviceTaskConfig {
+      message_gap: None,
+      requires_keepalive: false,
+      keepalive_strategy: ProtocolKeepaliveStrategy::HardwareRequiredRepeatLastPacketStrategy,
+      disconnect_notifier: None,
+    };
+
+    let task = tokio::spawn(async move {
+      run_device_task(hardware, config, &mut cmd_rx).await;
+    });
+
+    // Trigger a write that blocks inside HardwareInternal::write_value.
+    let (initial_msg, initial_ack) = DeviceTaskMessage::acknowledged(vec![
+      HardwareWriteCmd::new(&[Uuid::new_v4()], Endpoint::Tx, vec![1], false).into(),
+    ]);
+    cmd_tx.send(initial_msg).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(2), entered_rx)
+      .await
+      .expect("timed out waiting for write to enter")
+      .expect("entered channel closed unexpectedly");
+
+    // Overflow the 256-slot hardware event broadcast buffer while the task is blocked.
+    for i in 0u32..300 {
+      event_sender
+        .send(HardwareEvent::Notification(
+          "test-lag-addr".into(),
+          Endpoint::Rx,
+          i.to_le_bytes().to_vec(),
+        ))
+        .unwrap();
+    }
+
+    // Release the blocked write and wait for it to finish; the task polls the
+    // hardware event stream on the next loop iteration and encounters RecvError::Lagged.
+    release_tx.send(()).unwrap();
+    tokio::time::timeout(Duration::from_secs(2), initial_ack)
+      .await
+      .expect("timed out waiting for initial write ack")
+      .expect("initial write ack dropped");
+
+    // Send an acknowledged stop command and verify the task is still alive and delivers it.
+    let (stop_msg, stop_ack) = DeviceTaskMessage::acknowledged(vec![
+      HardwareWriteCmd::new(&[Uuid::new_v4()], Endpoint::Tx, vec![0], false).into(),
+    ]);
+    cmd_tx
+      .send(stop_msg)
+      .await
+      .expect("device task exited unexpectedly on lagged notifications");
+    tokio::time::timeout(Duration::from_secs(2), stop_ack)
+      .await
+      .expect("timed out waiting for stop write ack")
+      .expect("stop write ack dropped");
+
+    let recorded: Vec<Vec<u8>> = writes
+      .lock()
+      .expect("Test mutex poisoned")
+      .iter()
+      .map(|w| w.data().clone())
+      .collect();
+    assert_eq!(recorded, vec![vec![1], vec![0]]);
+
+    // A subsequent Disconnected event must still shut the task down cleanly.
+    event_sender
+      .send(HardwareEvent::Disconnected("test-lag-addr".into()))
+      .unwrap();
+    tokio::time::timeout(Duration::from_secs(2), task)
+      .await
+      .expect("timed out waiting for device task shutdown on disconnect")
+      .expect("device task panicked");
   }
 }
