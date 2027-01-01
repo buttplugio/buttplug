@@ -1,3 +1,19 @@
+# 13.0.2 (2027-01-01)
+
+## Features
+
+- Add Velvet Rituals protocol support (`velvet`) using paced BLE writes with settling delays after Ember heat frames and Eclipse motor switches (#984, `48e4c1fb`, `4847773c`).
+- Add Amorelie Joy battery level reporting by subscribing to `Rx` notifications, clamping levels to `0..=100`, and handling broadcast lag (#1052, `343aed43`).
+
+## Bugfixes
+
+- Add dedicated `KiirooV3` handler, fix Keon 2 battery reporting, clamp Launch/Kiiroo speed and position calculations, and share single-byte battery decoding while rejecting empty battery replies (#1049, `20243d57`, `023d341a`, `71d90be9`).
+- Add shared hardware write pacer (`HardwareWritePacer`) to pace Keon 2 and Velvet writes, calculate speed after coalescing, cancel unsent motion on stop, deduplicate paced frames, preserve paced motor state across keepalives and scoped stops, and use idle battery reads instead of replaying paced motion (#1049, `41f4855e`, `4847773c`, `16833511`, `b2425944`).
+- Keep device task alive when hardware event receivers lag (`RecvError::Lagged`) and prevent notifications from waking the outer select loop and resetting keepalive timers (`dc3bc54f`).
+- Handle `RecvError::Lagged` in `fmachine`, `ossm`, `lovense`, `yiciyuan`, and `galaku`; exit `ossm_statereader` on disconnect/close, log write errors instead of unwrapping, and commit `last_state` only after setup writes succeed (`18a5a931`, `d1cd14af`).
+- Bound battery reply reads with a single absolute deadline in `lovense`, `galaku`, and `yiciyuan` so dropped replies after lag or continuous non-matching notifications cannot hang reads indefinitely (`8e296c61`).
+- Update `buttplug_server_device_config` to 13.0.2.
+
 # 13.0.1 (2026-12-29)
 
 ## Bugfixes

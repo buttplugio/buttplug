@@ -1,3 +1,11 @@
+# 13.0.1 (2027-01-01)
+
+## Bugfixes
+
+- Continue past `RecvError::Lagged` in `WebsocketServerHardware::subscribe` instead of terminating the listener task (`ec3c05a9`).
+- Fix inverted parent/child `CancellationToken` in `WebsocketServerHardware::subscribe` so `unsubscribe` cancels the spawned listener task (`ec3c05a9`).
+- Update `buttplug_server` and `buttplug_server_device_config` to 13.0.2.
+
 # 13.0.0 (2026-12-29)
 
 ## Breaking Changes

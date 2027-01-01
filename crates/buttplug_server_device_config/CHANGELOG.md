@@ -1,3 +1,17 @@
+# 13.0.2 (2027-01-01)
+
+## Features
+
+- Update embedded device configuration to v5.101:
+  - Add Velvet Rituals device definitions (`velvet.yml`; #984, `48e4c1fb`).
+  - Add Amorelie Joy battery level input feature (`amorelie-joy.yml`; #1052, `343aed43`).
+  - Add optional per-device write pacing interval (`message_gap_ms`) to the v5 device config schema and configure a 20 ms start interval for Kiiroo Keon 2 (#1049, `41f4855e`).
+
+## Bugfixes
+
+- Fix Kiiroo v3 (Keon 2) battery reporting configuration (`kiiroo-v3.yml`; #1049, `023d341a`).
+- Inherit base `message_gap_ms` timing from base device definitions without persisting it as a user override (`4f1317cb`).
+
 # 13.0.1 (2026-12-29)
 
 ## Bugfixes

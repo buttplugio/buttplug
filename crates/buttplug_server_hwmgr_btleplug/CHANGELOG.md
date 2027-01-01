@@ -1,3 +1,13 @@
+# 13.0.2 (2027-01-01)
+
+## Features
+
+- Emit structured `buttplug::ble_timing` trace events (elapsed write duration, requested/actual write mode, characteristic, payload, and outcome) when trace logging is enabled on that target, and suppress duplicate generic write traces (`41f4855e`, `6d0d3b9b`, `16833511`).
+
+## Bugfixes
+
+- Update `buttplug_server` and `buttplug_server_device_config` to 13.0.2.
+
 # 13.0.1 (2026-12-29)
 
 ## Bugfixes

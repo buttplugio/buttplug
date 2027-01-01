@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_client_in_process"
-version = "13.0.1"
+version = "13.0.2"
 dependencies = [
  "buttplug_client",
  "buttplug_core",
@@ -504,7 +504,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server"
-version = "13.0.1"
+version = "13.0.2"
 dependencies = [
  "aes",
  "async-trait",
@@ -543,7 +543,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_device_config"
-version = "13.0.1"
+version = "13.0.2"
 dependencies = [
  "buttplug_core",
  "dashmap",
@@ -567,7 +567,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_btleplug"
-version = "13.0.1"
+version = "13.0.2"
 dependencies = [
  "async-trait",
  "btleplug",
@@ -690,7 +690,7 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_websocket"
-version = "13.0.0"
+version = "13.0.1"
 dependencies = [
  "async-trait",
  "buttplug_core",
@@ -1944,7 +1944,7 @@ dependencies = [
 
 [[package]]
 name = "intiface-engine"
-version = "6.0.1"
+version = "6.0.2"
 dependencies = [
  "anyhow",
  "argh",

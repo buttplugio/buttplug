@@ -1,3 +1,9 @@
+# 13.0.2 (2027-01-01)
+
+## Bugfixes
+
+- Update `buttplug_server`, `buttplug_server_device_config`, and `buttplug_server_hwmgr_btleplug` to 13.0.2 and `buttplug_server_hwmgr_websocket` to 13.0.1 for device config v5.101, Kiiroo/Keon 2 fixes and BLE write pacing (#1049), Velvet Rituals support (#984), Amorelie Joy battery support (#1052), hardware event lag/battery deadline/OSSM disconnect fixes, and WebSocket subscription lag/unsubscribe fixes.
+
 # 13.0.1 (2026-12-29)
 
 ## Bugfixes
