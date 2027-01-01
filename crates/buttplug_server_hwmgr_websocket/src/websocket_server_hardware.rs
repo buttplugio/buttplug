@@ -41,7 +41,7 @@ use tokio::{
   select,
   sync::{
     Mutex,
-    broadcast,
+    broadcast::{self, error::RecvError},
     mpsc::{Receiver, Sender, channel},
   },
   time::{Instant, MissedTickBehavior, interval_at},
@@ -324,7 +324,8 @@ impl HardwareInternal for WebsocketServerHardware {
     async move {
       subscribed.store(true, Ordering::Relaxed);
       let token = CancellationToken::new();
-      *(subscribed_token.lock().await) = Some(token.child_token());
+      let child_token = token.child_token();
+      *(subscribed_token.lock().await) = Some(token);
       buttplug_core::spawn!("WebsocketServerHardware subscription", async move {
         loop {
           select! {
@@ -340,10 +341,17 @@ impl HardwareInternal for WebsocketServerHardware {
                       data,
                     ));
                 },
-                Err(_) => break,
+                Err(RecvError::Lagged(skipped)) => {
+                  warn!(
+                    "Websocket server hardware subscription lagged, skipped {} messages",
+                    skipped
+                  );
+                  continue;
+                }
+                Err(RecvError::Closed) => break,
               }
             },
-            _ = token.cancelled().fuse() => {
+            _ = child_token.cancelled().fuse() => {
               break;
             }
           }
@@ -382,14 +390,129 @@ impl HardwareInternal for WebsocketServerHardware {
 
 #[cfg(test)]
 mod tests {
-  use super::run_connection_loop;
-  use buttplug_server::device::hardware::HardwareEvent;
+  use super::{WebsocketServerHardware, run_connection_loop};
+  use crate::websocket_server_comm_manager::WebsocketServerDeviceCommManagerInitInfo;
+  use buttplug_server::device::hardware::{
+    HardwareEvent,
+    HardwareInternal,
+    HardwareSubscribeCmd,
+    HardwareUnsubscribeCmd,
+  };
+  use buttplug_server_device_config::Endpoint;
   use std::time::Duration;
   use tokio::{
     net::TcpListener,
     sync::{broadcast, mpsc},
   };
   use tokio_tungstenite::connect_async;
+  use uuid::Uuid;
+
+  fn test_init_info() -> WebsocketServerDeviceCommManagerInitInfo {
+    serde_json::from_str(r#"{"identifier":"ws-test","address":"ws-test-addr","version":1}"#)
+      .expect("test init info JSON should deserialize")
+  }
+
+  #[tokio::test]
+  async fn subscription_survives_lag_and_exits_on_unsubscribe() {
+    let (outgoing_sender, _outgoing_receiver) = mpsc::channel::<Vec<u8>>(16);
+    let (incoming_broadcaster, _) = broadcast::channel::<Vec<u8>>(256);
+    let (device_event_sender, _) = broadcast::channel::<HardwareEvent>(512);
+    let hardware = WebsocketServerHardware::new(
+      device_event_sender,
+      test_init_info(),
+      outgoing_sender,
+      incoming_broadcaster.clone(),
+    );
+    let mut event_receiver = hardware.event_stream();
+
+    // subscribe() creates the broadcast::Receiver before the returned future spawns the listener
+    // task, so sending >256 messages before awaiting deterministically forces RecvError::Lagged.
+    let subscribe_fut =
+      hardware.subscribe(&HardwareSubscribeCmd::new(Uuid::new_v4(), Endpoint::Rx));
+    for _ in 0..300 {
+      let _ = incoming_broadcaster.send(vec![0xAA]);
+    }
+    subscribe_fut.await.expect("subscribe should succeed");
+
+    let first = tokio::time::timeout(Duration::from_secs(2), event_receiver.recv())
+      .await
+      .expect("timed out waiting for notification after lag")
+      .expect("event channel should stay open");
+    match first {
+      HardwareEvent::Notification(addr, endpoint, data) => {
+        assert_eq!(addr, "ws-test-addr");
+        assert_eq!(endpoint, Endpoint::Tx);
+        assert_eq!(data, vec![0xAA]);
+      }
+      other => panic!("Expected HardwareEvent::Notification, got: {other:?}"),
+    }
+
+    let sentinel = vec![0xDE, 0xAD, 0xBE, 0xEF];
+    incoming_broadcaster
+      .send(sentinel.clone())
+      .expect("subscription task should still be receiving after lag");
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+      loop {
+        match event_receiver.recv().await.expect("event channel closed") {
+          HardwareEvent::Notification(addr, endpoint, data)
+            if addr == "ws-test-addr" && endpoint == Endpoint::Tx && data == sentinel =>
+          {
+            break;
+          }
+          HardwareEvent::Notification(_, _, _) => continue,
+          other => panic!("Unexpected hardware event: {other:?}"),
+        }
+      }
+    })
+    .await
+    .expect("subsequent message after lag was not forwarded");
+
+    hardware
+      .unsubscribe(&HardwareUnsubscribeCmd::new(Uuid::new_v4(), Endpoint::Rx))
+      .await
+      .expect("unsubscribe should succeed");
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+      while incoming_broadcaster.receiver_count() > 0 {
+        tokio::task::yield_now().await;
+      }
+    })
+    .await
+    .expect("subscription task did not exit after unsubscribe");
+  }
+
+  #[tokio::test]
+  async fn subscription_exits_when_incoming_channel_closes() {
+    let (outgoing_sender, _outgoing_receiver) = mpsc::channel::<Vec<u8>>(16);
+    let (incoming_broadcaster, _) = broadcast::channel::<Vec<u8>>(256);
+    let (device_event_sender, _) = broadcast::channel::<HardwareEvent>(16);
+    let hardware = WebsocketServerHardware::new(
+      device_event_sender,
+      test_init_info(),
+      outgoing_sender,
+      incoming_broadcaster.clone(),
+    );
+    let mut event_receiver = hardware.event_stream();
+
+    hardware
+      .subscribe(&HardwareSubscribeCmd::new(Uuid::new_v4(), Endpoint::Rx))
+      .await
+      .expect("subscribe should succeed");
+
+    // Dropping both incoming_broadcaster and hardware drops all senders for incoming_broadcaster
+    // as well as every clone of device_event_sender except the one held by the subscription task.
+    drop(incoming_broadcaster);
+    drop(hardware);
+
+    let result = tokio::time::timeout(Duration::from_secs(2), event_receiver.recv())
+      .await
+      .expect("subscription task did not exit when incoming channel closed");
+    assert!(
+      matches!(result, Err(broadcast::error::RecvError::Closed)),
+      "expected event stream to close once subscription task exited, got: {result:?}"
+    );
+  }
 
   #[tokio::test]
   async fn ping_timeout_emits_disconnected_under_continuous_outgoing_traffic() {
