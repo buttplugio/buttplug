@@ -6,10 +6,18 @@ device_init:
   - !Commands
     device_index: 0
     commands:
+      - !Subscribe
+        endpoint: rx
       - !Write
         endpoint: tx
         data: [0x03]
         write_with_response: false
+  - !Events
+    device_index: 0
+    events:
+      - !Notifications
+        - endpoint: rx
+          data: [0x03, 0x55]
 device_commands:
   # Commands
   - !Messages
@@ -49,3 +57,12 @@ device_commands:
             endpoint: tx
             data: [0x01, 0x01, 0x00]
             write_with_response: false
+  - !VersionGated
+      min_spec_version: 2
+      commands:
+        - !Messages
+            device_index: 0
+            messages:
+              - !Battery
+                expected_power: 0.85
+                run_async: false

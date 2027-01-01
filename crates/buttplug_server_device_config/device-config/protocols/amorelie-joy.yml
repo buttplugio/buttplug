@@ -9,6 +9,16 @@ defaults:
         - 0
         - 100
     index: 0
+  - description: Battery Level
+    id: 7d9c946e-2a3e-48b1-bfb0-75141e18e8ed
+    input:
+      battery:
+        value:
+        - - 0
+          - 100
+        command:
+        - Read
+    index: 1
   id: df7c19cc-8e49-4c55-98d1-0b060424260f
 configurations:
 - identifier:
