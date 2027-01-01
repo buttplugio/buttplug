@@ -7,7 +7,9 @@
 use async_trait::async_trait;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
-use tokio::sync::broadcast::error::RecvError;
+use std::time::Duration;
+use tokio::select;
+use tokio::sync::broadcast::{self, error::RecvError};
 use uuid::{Uuid, uuid};
 
 use futures_util::future::BoxFuture;
@@ -15,6 +17,7 @@ use futures_util::{FutureExt, future};
 
 use buttplug_core::errors::ButtplugDeviceError;
 use buttplug_core::message::{InputReadingV4, InputType, InputTypeReading, InputValue};
+use buttplug_core::util::async_manager;
 use buttplug_server_device_config::Endpoint;
 
 use buttplug_server_device_config::{
@@ -74,6 +77,7 @@ fn send_bytes(data: Vec<u32>) -> Vec<u8> {
 }
 
 const GALAKU_PROTOCOL_UUID: Uuid = uuid!("766d15d5-0f43-4768-a73a-96ff48bc389e");
+const GALAKU_BATTERY_TIMEOUT: Duration = Duration::from_secs(5);
 generic_protocol_initializer_setup!(Galaku, "galaku");
 
 #[derive(Default)]
@@ -274,7 +278,7 @@ impl ProtocolHandler for Galaku {
     feature_id: Uuid,
   ) -> BoxFuture<'_, Result<InputReadingV4, ButtplugDeviceError>> {
     let data: Vec<u32> = vec![90, 0, 0, 1, 19, 0, 0, 0, 0, 0];
-    let mut device_notification_receiver = device.event_stream();
+    let device_notification_receiver = device.event_stream();
     async move {
       device
         .subscribe(&HardwareSubscribeCmd::new(
@@ -290,42 +294,61 @@ impl ProtocolHandler for Galaku {
           true,
         ))
         .await?;
-      loop {
-        match device_notification_receiver.recv().await {
-          Ok(HardwareEvent::Notification(_, endpoint, data)) => {
-            if endpoint != Endpoint::RxBLEBattery {
-              continue;
-            }
-            let level = decrypt_battery_level(&data).ok_or_else(|| {
-              ButtplugDeviceError::ProtocolSpecificError(
-                "Galaku".to_owned(),
-                "Invalid Galaku battery reply".to_owned(),
-              )
-            })?;
-            let battery_reading = InputReadingV4::new(
-              device_index,
-              feature_index,
-              InputTypeReading::Battery(InputValue::new(level)),
-            );
-            return Ok(battery_reading);
-          }
-          Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => {
-            return Err(ButtplugDeviceError::ProtocolSpecificError(
-              "Galaku".to_owned(),
-              "Galaku Device disconnected while getting Battery info.".to_owned(),
-            ));
-          }
-          Err(RecvError::Lagged(skipped)) => {
-            warn!(
-              "Galaku lagged {} events while getting Battery info.",
-              skipped
-            );
-            continue;
-          }
-        }
-      }
+      let level = read_battery_reply(device_notification_receiver, GALAKU_BATTERY_TIMEOUT).await?;
+      Ok(InputReadingV4::new(
+        device_index,
+        feature_index,
+        InputTypeReading::Battery(InputValue::new(level)),
+      ))
     }
     .boxed()
+  }
+}
+
+async fn read_battery_reply(
+  mut device_notification_receiver: broadcast::Receiver<HardwareEvent>,
+  timeout: Duration,
+) -> Result<u8, ButtplugDeviceError> {
+  let deadline = async_manager::sleep(timeout);
+  tokio::pin!(deadline);
+  loop {
+    let event = select! {
+      biased;
+      _ = &mut deadline => {
+        warn!("Galaku Device timed out while getting Battery info.");
+        return Err(ButtplugDeviceError::ProtocolSpecificError(
+          "Galaku".to_owned(),
+          "Galaku Device timed out while getting Battery info.".to_owned(),
+        ));
+      }
+      event = device_notification_receiver.recv() => event,
+    };
+    match event {
+      Ok(HardwareEvent::Notification(_, endpoint, data)) => {
+        if endpoint != Endpoint::RxBLEBattery {
+          continue;
+        }
+        let level = decrypt_battery_level(&data).ok_or_else(|| {
+          ButtplugDeviceError::ProtocolSpecificError(
+            "Galaku".to_owned(),
+            "Invalid Galaku battery reply".to_owned(),
+          )
+        })?;
+        return Ok(level);
+      }
+      Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => {
+        return Err(ButtplugDeviceError::ProtocolSpecificError(
+          "Galaku".to_owned(),
+          "Galaku Device disconnected while getting Battery info.".to_owned(),
+        ));
+      }
+      Err(RecvError::Lagged(skipped)) => {
+        warn!(
+          "Galaku lagged {} events while getting Battery info.",
+          skipped
+        );
+      }
+    }
   }
 }
 
@@ -346,7 +369,7 @@ fn decrypt_battery_level(packet: &[u8]) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-  use super::{Galaku, decrypt_battery_level, encrypt};
+  use super::{Galaku, decrypt_battery_level, encrypt, read_battery_reply};
   use crate::device::{
     hardware::{
       Hardware,
@@ -366,7 +389,7 @@ mod tests {
   };
   use buttplug_server_device_config::Endpoint;
   use futures_util::{FutureExt, future, future::BoxFuture};
-  use std::sync::Arc;
+  use std::{sync::Arc, time::Duration};
   use tokio::sync::broadcast;
   use uuid::Uuid;
 
@@ -497,5 +520,32 @@ mod tests {
       reading,
       InputReadingV4::new(0, 0, InputTypeReading::Battery(InputValue::new(75)))
     );
+  }
+
+  #[tokio::test]
+  async fn battery_reply_times_out_when_reply_dropped_by_lag() {
+    let (tx, rx) = broadcast::channel(2);
+    let battery_packet = encode_battery_reply(0x23, [0xa0, 0xb1, 0x01], 75).to_vec();
+    tx.send(HardwareEvent::Notification(
+      "test-galaku-addr".to_owned(),
+      Endpoint::RxBLEBattery,
+      battery_packet,
+    ))
+    .unwrap();
+    for b in [0u8, 1u8] {
+      tx.send(HardwareEvent::Notification(
+        "test-galaku-addr".to_owned(),
+        Endpoint::Tx,
+        vec![b],
+      ))
+      .unwrap();
+    }
+
+    let err = read_battery_reply(rx, Duration::from_millis(20)).await;
+    assert!(matches!(
+      err,
+      Err(ButtplugDeviceError::ProtocolSpecificError(proto, reason))
+        if proto == "Galaku" && reason.contains("timed out")
+    ));
   }
 }

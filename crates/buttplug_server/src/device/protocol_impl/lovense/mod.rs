@@ -38,7 +38,10 @@ use buttplug_server_device_config::{
 use futures::{FutureExt, future::BoxFuture};
 use regex_lite::Regex;
 use std::{sync::Arc, time::Duration};
-use tokio::{select, sync::broadcast::error::RecvError};
+use tokio::{
+  select,
+  sync::broadcast::{self, error::RecvError},
+};
 use uuid::{Uuid, uuid};
 
 // Constants for dealing with the Lovense subscript/write race condition. The
@@ -248,7 +251,7 @@ fn handle_battery_level_cmd(
   feature_index: u32,
   feature_id: Uuid,
 ) -> BoxFuture<'static, Result<InputReadingV4, ButtplugDeviceError>> {
-  let mut device_notification_receiver = device.event_stream();
+  let device_notification_receiver = device.event_stream();
 
   async move {
     device
@@ -266,51 +269,66 @@ fn handle_battery_level_cmd(
     //
     // A fixed timeout is a known-bad workaround, but it is strictly better
     // than hanging forever.
-    loop {
-      select! {
-        biased;
+    let level = read_battery_reply(
+      device_notification_receiver,
+      Duration::from_millis(LOVENSE_COMMAND_TIMEOUT_MS),
+    )
+    .await?;
+    Ok(message::InputReadingV4::new(
+      device_index,
+      feature_index,
+      InputTypeReading::Battery(InputValue::new(level)),
+    ))
+  }
+  .boxed()
+}
 
-        event = device_notification_receiver.recv().fuse() => {
-          match event {
-            Ok(HardwareEvent::Notification(_, _, data)) => {
-              if let Ok(data_str) = std::str::from_utf8(&data) {
-                debug!("Lovense event received: {}", data_str);
-                let len = data_str.len();
-                let start_pos = usize::from(data_str.contains('s'));
-                if let Ok(level) = data_str[start_pos..(len - 1)].parse::<u8>() {
-                  return Ok(message::InputReadingV4::new(
-                    device_index,
-                    feature_index,
-                    InputTypeReading::Battery(InputValue::new(level)),
-                  ));
-                }
-              }
-            }
-            Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => {
-              return Err(ButtplugDeviceError::ProtocolSpecificError(
-                "Lovense".to_owned(),
-                "Lovense Device disconnected while getting Battery info.".to_owned(),
-              ));
-            }
-            Err(RecvError::Lagged(skipped)) => {
-              warn!(
-                "Lovense lagged {} events while getting Battery info.",
-                skipped
-              );
-            }
+async fn read_battery_reply(
+  mut device_notification_receiver: broadcast::Receiver<HardwareEvent>,
+  timeout: Duration,
+) -> Result<u8, ButtplugDeviceError> {
+  let deadline = async_manager::sleep(timeout);
+  tokio::pin!(deadline);
+  loop {
+    let event = select! {
+      biased;
+      _ = &mut deadline => {
+        warn!("Lovense Device timed out while getting Battery info.");
+        return Err(ButtplugDeviceError::ProtocolSpecificError(
+          "Lovense".to_owned(),
+          "Lovense Device timed out while getting Battery info.".to_owned(),
+        ));
+      }
+      event = device_notification_receiver.recv() => event,
+    };
+    match event {
+      Ok(HardwareEvent::Notification(_, _, data)) => {
+        if let Ok(data_str) = std::str::from_utf8(&data) {
+          debug!("Lovense event received: {}", data_str);
+          let len = data_str.len();
+          let start_pos = usize::from(data_str.contains('s'));
+          if let Some(level) = data_str
+            .get(start_pos..len.saturating_sub(1))
+            .and_then(|s| s.parse::<u8>().ok())
+          {
+            return Ok(level);
           }
         }
-        _ = async_manager::sleep(Duration::from_millis(LOVENSE_COMMAND_TIMEOUT_MS)).fuse() => {
-          warn!("Lovense Device timed out while getting Battery info.");
-          return Err(ButtplugDeviceError::ProtocolSpecificError(
-            "Lovense".to_owned(),
-            "Lovense Device timed out while getting Battery info.".to_owned(),
-          ));
-        }
+      }
+      Ok(HardwareEvent::Disconnected(_)) | Err(RecvError::Closed) => {
+        return Err(ButtplugDeviceError::ProtocolSpecificError(
+          "Lovense".to_owned(),
+          "Lovense Device disconnected while getting Battery info.".to_owned(),
+        ));
+      }
+      Err(RecvError::Lagged(skipped)) => {
+        warn!(
+          "Lovense lagged {} events while getting Battery info.",
+          skipped
+        );
       }
     }
   }
-  .boxed()
 }
 
 pub(super) fn keepalive_strategy() -> ProtocolKeepaliveStrategy {
@@ -372,4 +390,75 @@ pub(super) fn form_rotate_with_direction_command(
     .push(HardwareWriteCmd::new(&[LOVENSE_ROTATE_UUID], Endpoint::Tx, lovense_cmd, false).into());
   trace!("{:?}", hardware_cmds);
   Ok(hardware_cmds)
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[tokio::test]
+  async fn battery_reply_recovers_from_lagged_stream() {
+    let (tx, rx) = broadcast::channel(2);
+    for data in [b"OK;".as_slice(), b"OK;".as_slice(), b"85;".as_slice()] {
+      tx.send(HardwareEvent::Notification(
+        String::new(),
+        Endpoint::Rx,
+        data.to_vec(),
+      ))
+      .unwrap();
+    }
+    let level = read_battery_reply(rx, Duration::from_secs(1))
+      .await
+      .expect("battery read should succeed after lag");
+    assert_eq!(level, 85);
+  }
+
+  #[tokio::test]
+  async fn battery_reply_times_out_when_reply_dropped_by_lag() {
+    let (tx, rx) = broadcast::channel(2);
+    for data in [b"85;".as_slice(), b"OK;".as_slice(), b"OK;".as_slice()] {
+      tx.send(HardwareEvent::Notification(
+        String::new(),
+        Endpoint::Rx,
+        data.to_vec(),
+      ))
+      .unwrap();
+    }
+    let err = read_battery_reply(rx, Duration::from_millis(20)).await;
+    assert!(matches!(
+      err,
+      Err(ButtplugDeviceError::ProtocolSpecificError(proto, reason))
+        if proto == "Lovense" && reason.contains("timed out")
+    ));
+  }
+
+  #[tokio::test]
+  async fn battery_reply_times_out_under_continuous_non_matching_notifications() {
+    let (tx, rx) = broadcast::channel(2);
+    let sender = tokio::spawn(async move {
+      loop {
+        for _ in 0..3 {
+          if tx
+            .send(HardwareEvent::Notification(
+              String::new(),
+              Endpoint::Rx,
+              b"OK;".to_vec(),
+            ))
+            .is_err()
+          {
+            return;
+          }
+        }
+        async_manager::sleep(Duration::from_millis(2)).await;
+      }
+    });
+
+    let err = read_battery_reply(rx, Duration::from_millis(20)).await;
+    sender.abort();
+    assert!(matches!(
+      err,
+      Err(ButtplugDeviceError::ProtocolSpecificError(proto, reason))
+        if proto == "Lovense" && reason.contains("timed out")
+    ));
+  }
 }

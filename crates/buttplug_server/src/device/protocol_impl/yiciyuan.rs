@@ -8,7 +8,9 @@
 use async_trait::async_trait;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
-use tokio::sync::broadcast::error::RecvError;
+use std::time::Duration;
+use tokio::select;
+use tokio::sync::broadcast::{self, error::RecvError};
 use uuid::{Uuid, uuid};
 
 use futures_util::future::BoxFuture;
@@ -16,6 +18,7 @@ use futures_util::{FutureExt, future};
 
 use buttplug_core::errors::ButtplugDeviceError;
 use buttplug_core::message::{InputReadingV4, InputType, InputTypeReading, InputValue};
+use buttplug_core::util::async_manager;
 use buttplug_server_device_config::Endpoint;
 
 use buttplug_server_device_config::{
@@ -42,6 +45,7 @@ use crate::device::{
 };
 
 const YICIYUAN_PROTOCOL_UUID: Uuid = uuid!("d5987116-2fba-4c30-a7aa-ef567a3bf35d");
+const YICIYUAN_BATTERY_TIMEOUT: Duration = Duration::from_secs(5);
 
 // Device firmware accepts axes in the range 0..=0x14 (20). Buttplug v4 hands
 // us 0..=100 per the YAML range; map by dividing by 5.
@@ -212,7 +216,7 @@ impl ProtocolHandler for Yiciyuan {
     // notify characteristic. Subscribe and wait for the first frame whose
     // prefix matches `0x35 0x13`. Other notify frames (uptime ticks
     // `0x35 0x14 ..`, device-info responses `0x35 0x10 ..`) are skipped.
-    let mut event_stream = device.event_stream();
+    let event_stream = device.event_stream();
     async move {
       device
         .subscribe(&HardwareSubscribeCmd::new(
@@ -220,45 +224,112 @@ impl ProtocolHandler for Yiciyuan {
           Endpoint::RxBLEBattery,
         ))
         .await?;
-      loop {
-        match event_stream.recv().await {
-          Ok(HardwareEvent::Notification(_, endpoint, data)) => {
-            if endpoint != Endpoint::RxBLEBattery {
-              continue;
-            }
-            // Battery frame layout: [0]=0x35, [1]=0x13, [2]=0x01, [3]=pct.
-            if data.len() >= 4 && data[0] == 0x35 && data[1] == 0x13 {
-              return Ok(InputReadingV4::new(
-                device_index,
-                feature_index,
-                InputTypeReading::Battery(InputValue::new(data[3])),
-              ));
-            }
-            // Not a battery frame — keep waiting for the next notify.
-            continue;
-          }
-          Ok(HardwareEvent::Disconnected(_)) => {
-            return Err(ButtplugDeviceError::ProtocolSpecificError(
-              "Yiciyuan".to_owned(),
-              "Yiciyuan device disconnected while waiting for battery push.".to_owned(),
-            ));
-          }
-          Err(RecvError::Lagged(skipped)) => {
-            warn!(
-              "Yiciyuan lagged {} events while waiting for battery push.",
-              skipped
-            );
-            continue;
-          }
-          Err(RecvError::Closed) => {
-            return Err(ButtplugDeviceError::ProtocolSpecificError(
-              "Yiciyuan".to_owned(),
-              "Yiciyuan device event stream closed before battery push arrived.".to_owned(),
-            ));
-          }
-        }
-      }
+      let level = read_battery_reply(event_stream, YICIYUAN_BATTERY_TIMEOUT).await?;
+      Ok(InputReadingV4::new(
+        device_index,
+        feature_index,
+        InputTypeReading::Battery(InputValue::new(level)),
+      ))
     }
     .boxed()
+  }
+}
+
+async fn read_battery_reply(
+  mut event_stream: broadcast::Receiver<HardwareEvent>,
+  timeout: Duration,
+) -> Result<u8, ButtplugDeviceError> {
+  let deadline = async_manager::sleep(timeout);
+  tokio::pin!(deadline);
+  loop {
+    let event = select! {
+      biased;
+      _ = &mut deadline => {
+        warn!("Yiciyuan device timed out while waiting for battery push.");
+        return Err(ButtplugDeviceError::ProtocolSpecificError(
+          "Yiciyuan".to_owned(),
+          "Yiciyuan device timed out while waiting for battery push.".to_owned(),
+        ));
+      }
+      event = event_stream.recv() => event,
+    };
+    match event {
+      Ok(HardwareEvent::Notification(_, endpoint, data)) => {
+        if endpoint != Endpoint::RxBLEBattery {
+          continue;
+        }
+        // Battery frame layout: [0]=0x35, [1]=0x13, [2]=0x01, [3]=pct.
+        if data.len() >= 4 && data[0] == 0x35 && data[1] == 0x13 {
+          return Ok(data[3]);
+        }
+      }
+      Ok(HardwareEvent::Disconnected(_)) => {
+        return Err(ButtplugDeviceError::ProtocolSpecificError(
+          "Yiciyuan".to_owned(),
+          "Yiciyuan device disconnected while waiting for battery push.".to_owned(),
+        ));
+      }
+      Err(RecvError::Lagged(skipped)) => {
+        warn!(
+          "Yiciyuan lagged {} events while waiting for battery push.",
+          skipped
+        );
+      }
+      Err(RecvError::Closed) => {
+        return Err(ButtplugDeviceError::ProtocolSpecificError(
+          "Yiciyuan".to_owned(),
+          "Yiciyuan device event stream closed before battery push arrived.".to_owned(),
+        ));
+      }
+    }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[tokio::test]
+  async fn battery_reply_recovers_from_lagged_stream() {
+    let (tx, rx) = broadcast::channel(2);
+    for frame in [
+      vec![0x35, 0x14, 0x00, 0x01],
+      vec![0x35, 0x10, 0x00, 0x02],
+      vec![0x35, 0x13, 0x01, 88, 0x00],
+    ] {
+      tx.send(HardwareEvent::Notification(
+        String::new(),
+        Endpoint::RxBLEBattery,
+        frame,
+      ))
+      .unwrap();
+    }
+    let level = read_battery_reply(rx, Duration::from_secs(1))
+      .await
+      .expect("battery read should succeed after lag");
+    assert_eq!(level, 88);
+  }
+
+  #[tokio::test]
+  async fn battery_reply_times_out_when_reply_dropped_by_lag() {
+    let (tx, rx) = broadcast::channel(2);
+    for frame in [
+      vec![0x35, 0x13, 0x01, 88, 0x00],
+      vec![0x35, 0x14, 0x00, 0x01],
+      vec![0x35, 0x14, 0x00, 0x02],
+    ] {
+      tx.send(HardwareEvent::Notification(
+        String::new(),
+        Endpoint::RxBLEBattery,
+        frame,
+      ))
+      .unwrap();
+    }
+    let err = read_battery_reply(rx, Duration::from_millis(20)).await;
+    assert!(matches!(
+      err,
+      Err(ButtplugDeviceError::ProtocolSpecificError(proto, reason))
+        if proto == "Yiciyuan" && reason.contains("timed out")
+    ));
   }
 }
