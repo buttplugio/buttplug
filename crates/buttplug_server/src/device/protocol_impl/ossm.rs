@@ -57,7 +57,7 @@ async fn ossm_statereader(hardware: Arc<Hardware>) {
             let st = s[..s.find('.').unwrap_or(s.len())].to_string();
             if st != last_state {
               info!("OSSM state: {}", st);
-              last_state = st.clone();
+              let mut write_failed = false;
               if st == "streaming" || st == "strokeEngine" {
                 let mut cmds = vec![
                   (Endpoint::TxMode, "false"),
@@ -78,9 +78,13 @@ async fn ossm_statereader(hardware: Arc<Hardware>) {
                     .await
                   {
                     warn!("OSSM state reader failed to write '{}': {}", data, err);
+                    write_failed = true;
                     break;
                   }
                 }
+              }
+              if !write_failed {
+                last_state = st;
               }
             }
           }
@@ -244,7 +248,10 @@ mod tests {
     FutureExt,
     future::{self, BoxFuture},
   };
-  use std::{sync::Mutex, time::Duration};
+  use std::{
+    sync::{Mutex, atomic::AtomicBool},
+    time::Duration,
+  };
   use tokio::sync::{Notify, broadcast, mpsc};
 
   struct OssmTestHardware {
@@ -252,7 +259,8 @@ mod tests {
     initial_events: Vec<HardwareEvent>,
     subscribed: Arc<Notify>,
     writes: mpsc::UnboundedSender<(Endpoint, Vec<u8>)>,
-    fail_writes: bool,
+    fail_writes: Arc<AtomicBool>,
+    write_failed: Arc<Notify>,
   }
 
   impl HardwareInternal for OssmTestHardware {
@@ -284,7 +292,8 @@ mod tests {
       &self,
       msg: &HardwareWriteCmd,
     ) -> BoxFuture<'static, Result<(), ButtplugDeviceError>> {
-      if self.fail_writes {
+      if self.fail_writes.load(Ordering::SeqCst) {
+        self.write_failed.notify_one();
         return future::ready(Err(ButtplugDeviceError::DeviceCommunicationError(
           "simulated disconnect during write".to_owned(),
         )))
@@ -343,7 +352,8 @@ mod tests {
         initial_events,
         subscribed,
         writes: writes_tx,
-        fail_writes: false,
+        fail_writes: Arc::new(AtomicBool::new(false)),
+        write_failed: Arc::new(Notify::new()),
       }),
     ));
 
@@ -417,7 +427,8 @@ mod tests {
         initial_events: vec![],
         subscribed: subscribed.clone(),
         writes: writes_tx,
-        fail_writes: false,
+        fail_writes: Arc::new(AtomicBool::new(false)),
+        write_failed: Arc::new(Notify::new()),
       }),
     ));
 
@@ -435,10 +446,12 @@ mod tests {
 
   #[tokio::test]
   async fn statereader_handles_write_failure_without_panicking() {
-    let (tx, _) = broadcast::channel(4);
+    let (tx, _) = broadcast::channel(8);
     let events = Arc::new(Mutex::new(Some(tx)));
     let subscribed = Arc::new(Notify::new());
-    let (writes_tx, _writes_rx) = mpsc::unbounded_channel();
+    let write_failed = Arc::new(Notify::new());
+    let fail_writes = Arc::new(AtomicBool::new(true));
+    let (writes_tx, mut writes_rx) = mpsc::unbounded_channel();
 
     let hardware = Arc::new(Hardware::new(
       "OSSM",
@@ -447,22 +460,74 @@ mod tests {
       &None,
       false,
       Box::new(OssmTestHardware {
-        events,
-        initial_events: vec![
-          notification(r#"{"state":"streaming.idle"}"#),
-          HardwareEvent::Disconnected("ossm-test".to_owned()),
-        ],
-        subscribed,
+        events: events.clone(),
+        initial_events: vec![],
+        subscribed: subscribed.clone(),
         writes: writes_tx,
-        fail_writes: true,
+        fail_writes: fail_writes.clone(),
+        write_failed: write_failed.clone(),
       }),
     ));
 
     let task = tokio::spawn(ossm_statereader(hardware));
+    subscribed.notified().await;
+
+    let send_event = |event: HardwareEvent| {
+      events
+        .lock()
+        .unwrap()
+        .as_ref()
+        .unwrap()
+        .send(event)
+        .expect("statereader should still be subscribed");
+    };
+
+    send_event(notification(r#"{"state":"streaming.idle"}"#));
+    tokio::time::timeout(Duration::from_secs(1), write_failed.notified())
+      .await
+      .expect("timed out waiting for failed write attempt");
+    assert!(writes_rx.try_recv().is_err());
+
+    fail_writes.store(false, Ordering::SeqCst);
+    send_event(notification(r#"{"state":"streaming.idle"}"#));
+
+    let expected_streaming = [
+      (Endpoint::TxMode, b"false".to_vec()),
+      (Endpoint::Tx, b"set:depth:100".to_vec()),
+      (Endpoint::Tx, b"set:stroke:100".to_vec()),
+      (Endpoint::Tx, b"set:speed:100".to_vec()),
+    ];
+    for expected in expected_streaming {
+      let actual = tokio::time::timeout(Duration::from_secs(1), writes_rx.recv())
+        .await
+        .expect("timed out waiting for OSSM streaming setup write after retry")
+        .expect("write channel closed unexpectedly");
+      assert_eq!(actual, expected);
+    }
+
+    send_event(notification(r#"{"state":"streaming.idle"}"#));
+    send_event(notification(r#"{"state":"strokeEngine.idle"}"#));
+    send_event(HardwareEvent::Disconnected("ossm-test".to_owned()));
 
     tokio::time::timeout(Duration::from_secs(1), task)
       .await
-      .expect("statereader did not exit after write failure and disconnect")
-      .expect("statereader task panicked on write error");
+      .expect("statereader did not exit after disconnect")
+      .expect("statereader task panicked");
+
+    let expected_stroke = [
+      (Endpoint::TxMode, b"false".to_vec()),
+      (Endpoint::Tx, b"set:depth:100".to_vec()),
+      (Endpoint::Tx, b"set:stroke:100".to_vec()),
+    ];
+    for expected in expected_stroke {
+      let actual = writes_rx
+        .try_recv()
+        .expect("expected OSSM strokeEngine setup write");
+      assert_eq!(actual, expected);
+    }
+    assert!(
+      writes_rx.try_recv().is_err(),
+      "unexpected extra writes after duplicate streaming notification"
+    );
   }
 }
