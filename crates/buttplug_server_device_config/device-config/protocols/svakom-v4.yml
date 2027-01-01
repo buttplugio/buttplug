@@ -31,17 +31,30 @@ configurations:
   name: Svakom Cici+ 2
   id: 96980e8b-abcf-410e-94e6-d098b13e6192
 - identifier:
-  - VV468A
+    - VV468A
   name: ToyCod Clara
   features:
-  - id: 65f4d628-cb50-48fa-8d51-39433244ce12
-    output:
-      vibrate:
-        value:
-        - 0
-        - 10
-    index: 0
+    - id: 65f4d628-cb50-48fa-8d51-39433244ce12
+      output:
+        vibrate:
+          value:
+            - 0
+            - 10
+      index: 0
   id: 8d88601b-6791-4947-94ca-e9d66086f57e
+- identifier:
+    - SJ561A
+  name: Svakom Mian
+  protocol_variant: vibemode3
+  features:
+    - id: 5eb1987d-7a59-40de-a6dc-0e37ed32e567
+      output:
+        vibrate:
+          value:
+            - 0
+            - 10
+      index: 0
+  id: bc5d3cad-f863-4d9f-a8da-19ba34962a85
 communication:
 - btle:
     names:
@@ -49,6 +62,7 @@ communication:
     - ERICA
     - Cici+ 2
     - VV468A
+    - SJ561A
     services:
       0000ffe0-0000-1000-8000-00805f9b34fb:
         tx: 0000ffe1-0000-1000-8000-00805f9b34fb
