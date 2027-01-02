@@ -125,6 +125,7 @@ pub mod tryfun;
 pub mod tryfun_blackhole;
 pub mod tryfun_meta2;
 pub mod tryfun_rock;
+pub mod tscode;
 pub mod umove;
 pub mod utimi;
 pub mod velvet;
@@ -599,6 +600,7 @@ pub fn get_default_protocol_map() -> HashMap<String, Arc<dyn ProtocolIdentifierF
     &mut map,
     tcode_v03::setup::TCodeV03IdentifierFactory::default(),
   );
+  add_to_protocol_map(&mut map, tscode::setup::TSCodeIdentifierFactory::default());
   add_to_protocol_map(&mut map, umove::setup::UmoveIdentifierFactory::default());
   add_to_protocol_map(&mut map, utimi::setup::UtimiIdentifierFactory::default());
   add_to_protocol_map(&mut map, velvet::setup::VelvetIdentifierFactory::default());

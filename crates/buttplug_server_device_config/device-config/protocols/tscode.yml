@@ -1,0 +1,42 @@
+defaults:
+  name: TS-Code Device
+  id: 69f4f417-e7af-4b9d-bf48-29fa2a6a15c3
+  features:
+  - id: 2a0da015-96b8-4010-aee4-9bb799455695
+    output:
+      oscillate:
+        value:
+          - 0
+          - 255
+    index: 0
+configurations:
+- identifier:
+  - Mercury Control
+  name: Maus-Tec Mercury Control
+  id: ab044879-d46b-4eb6-8cc1-ffc6927d4b0f
+  features:
+  - id: 7c4d24d9-9129-4405-aab1-bdbe361a0132
+    output:
+      oscillate:
+        value:
+          - 0
+          - 255
+    index: 0
+communication:
+- btle:
+    names:
+      - Mercury*
+    services:
+      9e509237-9609-4bd8-aec1-1fabe37efd39:
+        tx: e4e9bb1a-dbe8-4626-9c9e-eecf2eebfb16
+        rx: 60f928c0-3610-4816-af8b-84459e9403bd
+      # Mercury Readings telemetry (motor state and pressure).
+      b82c1c1c-a457-4610-89ec-1700ba7414fd:
+        rxpressure: c730dade-1c1f-4ac9-9366-ba2e5665b5ec
+# Device must be set to TS-Code Serial mode (Mercury: settings menu, TMN: default).
+# - serial:
+#     port: default
+#     baud_rate: 115200
+#     data_bits: 8
+#     parity: "N"
+#     stop_bits: 1
